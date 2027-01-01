@@ -1,0 +1,1525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Phone</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Phone">
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    position: fixed; inset: 0; margin: 0; overflow: hidden; background: #000;
+    touch-action: none; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    font-family: -apple-system, "SF Pro Text", "Helvetica Neue", sans-serif;
+    --bg: #f2f2f7; --card: #fff; --text: #000; --sub: #8a8a8e; --line: #d8d8dc;
+  }
+  html.dark { --bg: #000; --card: #1c1c1e; --text: #fff; --sub: #98989f; --line: #38383a; }
+  #wall { position: fixed; inset: 0; transition: background 1s; }
+  html.dark #wall::after { content: ''; position: absolute; inset: 0; background: rgba(0,0,0,.35); }
+
+  /* status bar */
+  #status {
+    position: fixed; top: 0; left: 0; right: 0; height: 34px; z-index: 80; display: flex; align-items: center;
+    padding: 0 26px; color: #fff; font-weight: 600; font-size: 16px; pointer-events: none;
+  }
+  html.statusDark #status { color: #000; }
+  #time { pointer-events: auto; padding: 6px 12px 6px 0; }
+  #status .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  #status svg { height: 13px; fill: currentColor; }
+  .off { display: none; }
+
+  /* home screen */
+  #home { position: fixed; inset: 0; }
+  #pages { position: absolute; top: 0; bottom: 0; left: 0; display: flex; width: 200vw; transition: transform .35s cubic-bezier(.2,.9,.3,1); }
+  .page { width: 100vw; height: 100%; padding: 64px 5vw 0; }
+  .grid { display: grid; grid-template-columns: repeat(var(--cols), 1fr); gap: 34px 0; --cols: 4; }
+  @media (orientation: landscape) { .grid { --cols: 8; } .page { padding-top: 48px !important; } .widget { padding: 12px 30px !important; } }
+  .icon { display: flex; flex-direction: column; align-items: center; gap: 8px; position: relative; z-index: 1; }
+  .tile {
+    width: var(--icon); height: var(--icon); border-radius: 23%; display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--icon) * .56); box-shadow: 0 4px 14px rgba(0,0,0,.25); position: relative; overflow: hidden;
+  }
+  .tile::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(255,255,255,.25), transparent 55%); }
+  :root { --icon: min(17vw, 118px); }
+  @media (orientation: landscape) { :root { --icon: min(9.5vw, 15dvh, 110px); } }
+  .label { color: #fff; font-size: 15px; font-weight: 500; text-shadow: 0 1px 3px rgba(0,0,0,.5); white-space: nowrap; }
+  .icon.press .tile { filter: brightness(.75); }
+  .jiggle .icon .tile, .jiggle #dock .tile { animation: jiggle .3s ease-in-out infinite alternate; }
+  .jiggle .icon:nth-child(2n) .tile { animation-delay: -.15s; }
+  @keyframes jiggle { from { transform: rotate(-2.5deg); } to { transform: rotate(2.5deg); } }
+  .icon.dragging { z-index: 5; transition: none; }
+  .icon.dragging .label { opacity: 0; }
+  #done {
+    position: fixed; top: 44px; right: 24px; z-index: 20; padding: 9px 22px; border-radius: 20px; font-weight: 600; font-size: 17px;
+    background: rgba(255,255,255,.3); color: #fff; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); display: none;
+  }
+  .jiggle #done { display: block; }
+  .widget {
+    grid-column: 1 / -1; border-radius: 28px; padding: 24px 30px; color: #fff; display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,.18); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); margin: 0 1vw;
+  }
+  .widget .big { font-size: 64px; font-weight: 300; line-height: 1; }
+  .widget .small { font-size: 18px; opacity: .9; margin-top: 6px; }
+  .widget .wx { font-size: 64px; text-align: center; } .widget .wx div { font-size: 22px; }
+  #dots { position: absolute; bottom: 160px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; }
+  #dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255,255,255,.45); }
+  #dots i.on { background: #fff; }
+  #dock {
+    position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); display: flex; gap: 34px; padding: 18px 28px;
+    border-radius: 38px; background: rgba(255,255,255,.25); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px);
+  }
+  #dock .label { display: none; }
+
+  /* apps */
+  #app {
+    position: fixed; inset: 0; z-index: 30; background: var(--bg); color: var(--text); overflow: hidden;
+    transform: scale(.1); opacity: 0; pointer-events: none; border-radius: 40px;
+    transition: transform .38s cubic-bezier(.2,.9,.25,1), opacity .25s, border-radius .38s;
+  }
+  #app.open { transform: none; opacity: 1; pointer-events: auto; border-radius: 0; }
+  #appbody { position: absolute; inset: 0; }
+  #homebar { position: fixed; left: 50%; bottom: 0; width: 320px; height: 44px; transform: translateX(-50%); z-index: 60; display: none; }
+  #homebar::after { content: ''; position: absolute; left: 80px; right: 80px; bottom: 10px; height: 6px; border-radius: 3px; background: var(--text); opacity: .55; }
+  .appOpen #homebar { display: block; }
+  .title { font-size: min(40px, 5.6dvh); font-weight: 700; padding: 44px 28px 10px; }
+  .list { margin: 0 24px; background: var(--card); border-radius: 16px; overflow: hidden; }
+  .row { display: flex; align-items: center; gap: 18px; padding: 3px 20px; font-size: 22px; border-bottom: 1px solid var(--line); min-height: min(76px, 9.6dvh); }
+  .row:last-child { border-bottom: 0; }
+  .row.press { background: var(--line); }
+  .avatar { width: min(58px, 8.4dvh); height: min(58px, 8.4dvh); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 36px; background: linear-gradient(#b4b9c5, #8e94a3); flex: none; }
+  .switch { margin-left: auto; width: 66px; height: 40px; border-radius: 20px; background: var(--line); position: relative; transition: background .2s; flex: none; }
+  .switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 34px; height: 34px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.25); transition: transform .2s; }
+  .switch.on { background: #34c759; } .switch.on::after { transform: translateX(26px); }
+  .sq { width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 24px; flex: none; }
+  .float { position: fixed; z-index: 95; font-size: 44px; pointer-events: none; animation: float 1.3s ease-out forwards; }
+  @keyframes float { to { transform: translate(var(--dx), -200px) scale(1.4); opacity: 0; } }
+  .bounce { animation: bounce .5s ease-out; }
+  @keyframes drift { from { transform: translate(-12%, -8%); } to { transform: translate(18%, 14%); } }
+  @keyframes fadein { from { opacity: 0; transform: scale(.9); } }
+  @keyframes bounce { 30% { transform: translateY(-14%) scale(1.06); } 60% { transform: translateY(3%) scale(.97); } }
+
+  /* lock screen */
+  #lock { position: fixed; inset: 0; z-index: 70; color: #fff; text-align: center; overflow: hidden; }
+  #lock .wall { position: absolute; inset: 0; }
+  #lock .date { position: relative; margin-top: 90px; font-size: 26px; font-weight: 600; }
+  #lock .clock { position: relative; font-size: min(26vw, 210px); font-weight: 600; line-height: 1; letter-spacing: -2px; }
+  #lock .note {
+    position: relative; margin: 50px auto 0; width: min(80%, 560px); border-radius: 24px; padding: 18px 22px; display: flex; gap: 16px;
+    align-items: center; text-align: left; background: rgba(255,255,255,.25); -webkit-backdrop-filter: blur(24px); backdrop-filter: blur(24px); font-size: 20px;
+  }
+  #lock .note b { display: block; }
+  #lock .note .sq { width: 52px; height: 52px; font-size: 32px; background: #fff; }
+  #lock .corner { position: absolute; bottom: 70px; width: 76px; height: 76px; border-radius: 50%; background: rgba(0,0,0,.35); font-size: 34px; display: flex; align-items: center; justify-content: center; }
+  #lock .corner.glow { background: #fff; }
+  #lock .hint { position: absolute; bottom: 34px; left: 0; right: 0; font-size: 18px; opacity: .85; }
+  #lock .pill { position: absolute; bottom: 12px; left: 50%; width: 160px; height: 6px; margin-left: -80px; border-radius: 3px; background: #fff; }
+
+  /* grown-up sheet */
+  #sheet {
+    position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 90; width: min(86vw, 420px); display: none;
+    background: rgba(245,245,247,.96); border-radius: 20px; padding: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.4);
+  }
+  #sheet.open { display: block; }
+  #sheet button { display: block; width: 100%; padding: 16px; font: 500 20px -apple-system, sans-serif; border: 0; background: none; color: #0a64d8; border-radius: 12px; }
+  #sheet button:active { background: #ddd; }
+  #sheet p { margin: 8px 16px 12px; color: #666; font-size: 15px; text-align: center; }
+
+  #dim { position: fixed; inset: 0; background: #080402; opacity: 0; pointer-events: none; z-index: 100; }
+  .night #dim { opacity: .55; }
+</style>
+</head>
+<body>
+<div id="wall"></div>
+<div id="home">
+  <div id="pages"></div>
+  <div id="dots"></div>
+  <div id="dock"></div>
+  <div id="done">Done</div>
+</div>
+<div id="app"><div id="appbody"></div></div>
+<div id="homebar"></div>
+<div id="lock">
+  <div class="wall"></div>
+  <div class="date"></div>
+  <div class="clock"></div>
+  <div class="note"><div class="sq">🐶</div><div><b>Puppy</b>Woof! Come and play! 🎾</div></div>
+  <div class="corner" style="left:40px">🔦</div>
+  <div class="corner" style="right:40px">📷</div>
+  <div class="hint">Swipe up to open</div>
+  <div class="pill"></div>
+</div>
+<div id="status">
+  <span id="time"></span>
+  <span class="right">
+    <svg id="plane" class="off" viewBox="0 0 24 24"><path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z"/></svg>
+    <svg id="wifi" viewBox="0 0 24 18"><path d="M12 17.5 15 14a4.5 4.5 0 0 0-6 0zM5.5 10.5l2 2.3a7 7 0 0 1 9 0l2-2.3a10 10 0 0 0-13 0zM1.5 6l2 2.3a13 13 0 0 1 17 0l2-2.3a16 16 0 0 0-21 0z"/></svg>
+    <svg viewBox="0 0 34 16"><rect x="1" y="1" width="28" height="14" rx="4" fill="none" stroke="currentColor" stroke-width="1.5" opacity=".5"/><rect x="3" y="3" width="21" height="10" rx="2"/><rect x="30.5" y="5" width="2" height="6" rx="1" opacity=".5"/></svg>
+  </span>
+</div>
+<div id="sheet">
+  <p>Grown-up menu<br><small id="ver"></small></p>
+  <button data-go="./">🎨 Paint</button>
+  <button data-go="music.html">🎹 Music</button>
+  <button data-go="typing.html">⌨️ Typing</button>
+  <button id="lockNow">🔒 Lock Phone</button>
+  <button id="sheetClose">Close</button>
+</div>
+<div id="dim"></div>
+<script>
+const $ = s => document.querySelector(s);
+const make = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
+const rand = list => list[Math.floor(Math.random() * list.length)];
+const root = document.documentElement;
+
+// ---- saved settings ----
+const prefs = Object.assign({ wallpaper: 0, dark: false, vol: .8, airplane: false, wifi: true, bt: true, layout: null },
+  (() => { try { return JSON.parse(localStorage.getItem('phone') || '{}'); } catch { return {}; } })());
+const save = () => { try { localStorage.setItem('phone', JSON.stringify(prefs)); } catch { /* not saved */ } };
+let night = false;
+try { night = !!JSON.parse(localStorage.getItem('show') || '{}').night; } catch { /* day */ }
+root.classList.toggle('night', night);
+const WALLPAPERS = [
+  'linear-gradient(165deg, #1d3d8f, #6a48c9 45%, #e2789f 80%, #ffc48a)',
+  'linear-gradient(170deg, #ff9a5a, #ff5f7e 45%, #7b4bd0)',
+  'linear-gradient(170deg, #0b5e63, #2fa38c 50%, #c8eaa0)',
+  'linear-gradient(170deg, #182848, #4b6cb7)',
+];
+function applyLook() {
+  $('#wall').style.background = $('#lock .wall').style.background = WALLPAPERS[prefs.wallpaper];
+  root.classList.toggle('dark', prefs.dark);
+  $('#plane').classList.toggle('off', !prefs.airplane);
+  $('#wifi').classList.toggle('off', !prefs.wifi || prefs.airplane);
+}
+applyLook();
+
+// ---- sound ----
+let audio = null, master = null, noiseBuf = null, barkBuf = null, barkData = null;
+// bark.wav: adapted from "Barking of a dog" by Amada44, CC BY-SA 3.0 (see index.html)
+fetch('bark.wav').then(r => r.ok ? r.arrayBuffer() : null).then(d => { barkData = d; }).catch(() => {});
+function wake() {
+  if (!audio) {
+    audio = new (window.AudioContext || window.webkitAudioContext)();
+    master = audio.createGain(); master.connect(audio.destination);
+    noiseBuf = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  if (audio.state !== 'running') audio.resume();
+  master.gain.value = prefs.vol * (night ? .35 : 1);
+}
+function tone(freq, len = .3, { type = 'sine', level = .15, at = 0, to = null, lp = 0, dest = null } = {}) {
+  const t = audio.currentTime + at, osc = audio.createOscillator(), g = audio.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if (to) to.forEach(([f, dt]) => osc.frequency.exponentialRampToValueAtTime(f, t + dt));
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + .012);
+  g.gain.setValueAtTime(level, t + len * .6); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  let out = osc;
+  if (lp) { const f = audio.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lp; out = osc.connect(f); }
+  out.connect(g).connect(dest || master); osc.start(t); osc.stop(t + len);
+}
+function hiss(len, { freq = 2500, q = 1, level = .3, at = 0, to = 0, kind = 'bandpass', dest = null } = {}) {
+  const t = audio.currentTime + at, src = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain();
+  src.buffer = noiseBuf; f.type = kind; f.frequency.setValueAtTime(freq, t); f.Q.value = q;
+  if (to) f.frequency.exponentialRampToValueAtTime(to, t + len);
+  g.gain.setValueAtTime(level, t); g.gain.exponentialRampToValueAtTime(.0001, t + len);
+  src.connect(f).connect(g).connect(dest || master); src.start(t, Math.random() * .5); src.stop(t + len);
+}
+async function bark(rate = 1.15) {
+  if (!barkBuf && barkData) { const d = barkData; barkData = null; barkBuf = await audio.decodeAudioData(d); }
+  if (!barkBuf) return;
+  const src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = barkBuf; src.playbackRate.value = rate; g.gain.value = .5;
+  src.connect(g).connect(master); src.start();
+}
+const NOTE = n => 261.63 * Math.pow(2, n / 12);
+const SOUNDS = {
+  tock: () => hiss(.04, { freq: 2600, level: .4 }),
+  unlock: () => { tone(880, .14, { level: .1 }); tone(1320, .22, { level: .1, at: .08 }); },
+  lock: () => { hiss(.05, { freq: 1200, level: .6 }); tone(220, .08, { type: 'square', level: .04, lp: 900 }); },
+  open: () => tone(420, .16, { to: [[760, .14]], level: .07 }),
+  close: () => tone(760, .16, { to: [[420, .14]], level: .07 }),
+  ring: () => { tone(440, 1, { level: .05 }); tone(480, 1, { level: .05 }); },
+  hangup: () => [0, .22, .44].forEach(at => tone(480, .16, { level: .07, at })),
+  whoosh: () => hiss(.35, { freq: 700, to: 5000, level: .35, q: 2 }),
+  ding: () => { tone(1318, .5, { level: .08 }); tone(1760, .6, { level: .07, at: .1 }); },
+  pop: () => tone(700, .08, { to: [[1800, .06]], level: .2 }),
+  cuckoo: () => [0, .7].forEach(at => { tone(784, .25, { level: .12, at, type: 'triangle' }); tone(622, .35, { level: .12, at: at + .3, type: 'triangle' }); }),
+  toggleOn: () => tone(1250, .05, { type: 'triangle', level: .1 }),
+  toggleOff: () => tone(900, .05, { type: 'triangle', level: .1 }),
+  meow: () => tone(520, .55, { type: 'sawtooth', to: [[820, .18], [560, .5]], level: .12, lp: 1600 }),
+  hello: () => [523, 659, 784].forEach((f, i) => tone(f, .25, { at: i * .14, level: .1, type: 'triangle' })),
+  hoho: () => [0, .32, .64].forEach(at => tone(196, .26, { at, type: 'triangle', level: .2, to: [[160, .24]] })),
+  bark: () => bark(),
+  sunny: () => [0, 4, 7, 12].forEach((n, i) => tone(NOTE(n + 12), .4, { at: i * .08, level: .08 })),
+  cloudy: () => hiss(.9, { freq: 400, to: 1200, level: .25, kind: 'lowpass' }),
+  rainy: () => hiss(1.4, { freq: 3000, level: .15, kind: 'highpass' }),
+  snowy: () => [0, 1, 2, 3, 4].forEach(i => tone(NOTE(rand([24, 28, 31, 36])), .6, { at: i * .12, level: .05 })),
+};
+function play(name, ...args) { try { wake(); SOUNDS[name](...args); } catch { /* no sound */ } }
+function hearts(x, y, bits = ['❤️', '⭐️', '✨']) {
+  for (let i = 0; i < 6; i++) {
+    const f = make('div', 'float', bits[i % bits.length]);
+    f.style.cssText = `left:${x - 22}px;top:${y - 22}px;--dx:${Math.random() * 220 - 110}px;animation-delay:${i * 50}ms`;
+    document.body.appendChild(f);
+    setTimeout(() => f.remove(), 1700);
+  }
+}
+function bounce(e) { e.classList.remove('bounce'); void e.offsetWidth; e.classList.add('bounce'); }
+function pressable(e, fn) { // a tap handler for things inside apps
+  e.addEventListener('pointerdown', ev => { e.classList.add('press'); fn(ev); setTimeout(() => e.classList.remove('press'), 160); });
+}
+
+// ---- her photos (shared with the typing game), plus built-in pictures ----
+const BUILT_IN = [['🐶', 'puppy'], ['🐱', 'kitty'], ['🐰', 'bunny'], ['🐻', 'bear'], ['🐼', 'panda'], ['🦁', 'lion'], ['🐘', 'elephant'],
+  ['🐧', 'penguin'], ['🐳', 'whale'], ['🚗', 'car'], ['🚂', 'train'], ['🍎', 'apple'], ['🍓', 'strawberry'], ['🎄', 'tree'], ['⛄', 'snowman']];
+let photos = [];
+(function loadPhotos() {
+  const req = indexedDB.open('baby-photos', 1);
+  req.onupgradeneeded = () => req.result.createObjectStore('photos', { autoIncrement: true });
+  req.onsuccess = () => {
+    const get = req.result.transaction('photos', 'readonly').objectStore('photos').getAll();
+    get.onsuccess = () => { photos = (get.result || []).map(b => URL.createObjectURL(b)); };
+  };
+})();
+const GRADS = ['linear-gradient(#ffd29a,#ff8a65)', 'linear-gradient(#a1e3ff,#4a90e2)', 'linear-gradient(#c3f0a8,#3fae5a)', 'linear-gradient(#f7b2d9,#b46be0)', 'linear-gradient(#fff3a8,#f2b90f)'];
+
+// ---- songs for the Music app ----
+// Notes: c d e f g a b = middle octave, C D E F G A B = one higher, a comma (,g) = one lower. The number is beats.
+// Chords are one per bar; the app adds bass, a soft backing, drums, and sleigh bells for the Christmas songs.
+const jingle = 'e1 e1 e2 e1 e1 e2 e1 g1 c1.5 d.5 e4 f1 f1 f1.5 f.5 f1 e1 e1 e.5 e.5 e1 d1 d1 e1 d2 g2 e1 e1 e2 e1 e1 e2 e1 g1 c1.5 d.5 e4 f1 f1 f1 f1 f1 e1 e1 e.5 e.5 g1 g1 f1 d1 c4';
+const jingleChords = 'C C C C F C D7 G C C C C F C G7 C';
+const wish = 'g1 C1 C.5 D.5 C.5 b.5 a1 a1 a1 D1 D.5 E.5 D.5 C.5 b1 g1 g1 E1 E.5 F.5 E.5 D.5 C1 a1 g.5 g.5 a1 D1 b1 C2';
+const twinkle = 'c1 c1 g1 g1 a1 a1 g2 f1 f1 e1 e1 d1 d1 c2';
+const SONGS = [
+  { name: 'Jingle Bells', art: '🔔', sound: 'bell', grad: 'linear-gradient(#ff8a8a,#d62b2b)', beat: .34, bells: true, notes: `${jingle} ${jingle}`, chords: `${jingleChords} ${jingleChords}` },
+  { name: 'We Wish You a Merry Christmas', art: '🎁', sound: 'bell', grad: 'linear-gradient(#8fe3a0,#1f8a4c)', beat: .4, bells: true, meter: 3, pickup: 1, notes: `${wish} ${wish}`, chords: 'C F D7 G E7 Am G7 C C F D7 G E7 Am G7 C' },
+  { name: 'かえるのうた', art: '🐸', sound: 'ribbit', grad: 'linear-gradient(#c3f0a8,#3fae5a)', beat: .4, notes: 'c1 d1 e1 f1 e1 d1 c2 e1 f1 g1 a1 g1 f1 e2 c2 c2 c2 c2 c.5 c.5 d.5 d.5 e.5 e.5 f.5 f.5 e1 d1 c2', chords: 'C C F C C C F C' },
+  { name: 'ちょうちょう', art: '🦋', sound: 'twinkle', grad: 'linear-gradient(#f7b2d9,#b46be0)', beat: .42, notes: 'g1 e1 e2 f1 d1 d2 c1 d1 e1 f1 g1 g1 g2 g1 e1 e1 e1 f1 d1 d1 d1 c1 e1 g1 g1 e1 e1 e2 d1 d1 d1 d1 d1 e1 f2 e1 e1 e1 e1 e1 f1 g2 g1 e1 e2 f1 d1 d2 c1 e1 g1 g1 e1 e1 e2', chords: 'C G C C C G C C G G C C C G C C' },
+  { name: 'チューリップ', art: '🌷', sound: 'pop', grad: 'linear-gradient(#ffd29a,#ff6b6b)', beat: .45, notes: 'c1 d1 e2 c1 d1 e2 g1 e1 d1 c1 d1 e1 d2 c1 d1 e2 c1 d1 e2 g1 e1 d1 c1 d1 e1 c2 g1 g1 e1 g1 a1 a1 g2 e1 e1 d1 d1 c4', chords: 'C C C G C C C C C F G C' },
+  { name: 'きらきらぼし', art: '⭐️', sound: 'twinkle', grad: 'linear-gradient(#3a4a8c,#141c3a)', beat: .5, notes: `${twinkle} g1 g1 f1 f1 e1 e1 d2 g1 g1 f1 f1 e1 e1 d2 ${twinkle}`, chords: 'C F F G C G C G C F F C' },
+  { name: 'メリーさんのひつじ', art: '🐑', sound: 'baa', grad: 'linear-gradient(#e0f4ff,#8ccaf0)', beat: .4, notes: 'e1 d1 c1 d1 e1 e1 e2 d1 d1 d2 e1 g1 g2 e1 d1 c1 d1 e1 e1 e1 e1 d1 d1 e1 d1 c4', chords: 'C C G C C C G C' },
+  { name: 'ロンドンばし', art: '🌉', sound: 'boing', grad: 'linear-gradient(#ffcf8a,#e0773a)', beat: .38, notes: 'g1.5 a.5 g1 f1 e1 f1 g2 d1 e1 f2 e1 f1 g2 g1.5 a.5 g1 f1 e1 f1 g2 d2 g2 e1 c3', chords: 'C C G C C C G C' },
+  { name: 'グーチョキパー', art: '✌️', sound: 'clap', grad: 'linear-gradient(#fff3a8,#f2b90f)', beat: .4, notes: 'c1 d1 e1 c1 c1 d1 e1 c1 e1 f1 g2 e1 f1 g2 g.5 a.5 g.5 f.5 e1 c1 g.5 a.5 g.5 f.5 e1 c1 c1 ,g1 c2 c1 ,g1 c2', chords: 'C C C C C C C C' },
+  { name: 'Old MacDonald', art: '🐮', sound: 'moo', grad: 'linear-gradient(#d9f5c4,#7cc35a)', beat: .36, notes: 'C1 C1 C1 g1 a1 a1 g2 E1 E1 D1 D1 C3 g1 C1 C1 C1 g1 a1 a1 g2 E1 E1 D1 D1 C4', chords: 'C F G C C F G C' },
+  { name: 'Happy Birthday', art: '🎂', sound: 'horn', grad: 'linear-gradient(#ffd6e8,#ff7eb3)', beat: .5, meter: 3, pickup: 1, notes: 'g.75 g.25 a1 g1 C1 b2 g.75 g.25 a1 g1 D1 C2 g.75 g.25 G1 E1 C1 b1 a1 F.75 F.25 E1 C1 D1 C3', chords: 'C G G C C F G C' },
+].map(song => ({ ...song, notes: song.notes.split(' ').map(tok => {
+  const [, low, letter, beats] = tok.match(/^(,?)([a-gA-G])([\d.]+)$/);
+  const base = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[letter.toLowerCase()];
+  return { n: base + (letter === letter.toUpperCase() ? 12 : 0) - (low ? 12 : 0), b: +beats };
+}) }));
+const CHORDS = { C: [0, 4, 7], F: [5, 9, 12], G: [7, 11, 14], G7: [7, 11, 17], D7: [2, 6, 12], E7: [4, 8, 14], Am: [9, 12, 16] };
+// A song becomes a list of timed events: melody, bass, backing chords, drums and bells.
+function arrange(song) {
+  const ev = [], meter = song.meter || 4, pickup = song.pickup || 0;
+  let t = 0;
+  for (const n of song.notes) { ev.push({ t, k: 'mel', n: n.n, b: n.b }); t += n.b; }
+  const total = t;
+  for (let b = 0; b < pickup; b++) ev.push({ t: b, k: 'hat' });
+  song.chords.split(' ').forEach((name, bar) => {
+    const ch = CHORDS[name], start = pickup + bar * meter;
+    for (let j = 0; j < meter && start + j < total; j++) {
+      const at = start + j;
+      if (j === 0) { ev.push({ t: at, k: 'bass', n: ch[0] - 12 }, { t: at, k: 'kick' }); }
+      if (meter === 4 && j === 2) ev.push({ t: at, k: 'bass', n: ch[0] - 5 }, { t: at, k: 'kick' });
+      if (meter === 4 ? j % 2 === 1 : j > 0) ev.push({ t: at, k: 'chord', ch });
+      ev.push({ t: at, k: 'hat' });
+      if (song.bells) ev.push({ t: at, k: 'bell' }, { t: at + .5, k: 'bell' });
+    }
+  });
+  ev.sort((a, b) => a.t - b.t);
+  return { ev, total };
+}
+// Sounds for tapping the album art, and for the play-along pads.
+const ART_SOUNDS = {
+  bell: () => { tone(1318, 1.2, { level: .1 }); tone(2637, .7, { level: .05 }); hiss(.25, { freq: 7000, kind: 'highpass', level: .1 }); },
+  ribbit: () => [0, .18].forEach(at => tone(190, .13, { type: 'sawtooth', to: [[120, .12]], level: .25, lp: 900, at })),
+  twinkle: () => [0, 4, 7, 12, 16].forEach((n, i) => tone(NOTE(n + 24), .5, { at: i * .07, level: .06 })),
+  pop: () => SOUNDS.pop(),
+  baa: () => [0, .09, .18, .27].forEach((at, i) => tone(430 - i * 8, .11, { type: 'sawtooth', level: .14, lp: 2200, at })),
+  boing: () => tone(160, .5, { to: [[620, .12], [330, .45]], level: .2 }),
+  clap: () => [0, .12].forEach(at => hiss(.09, { freq: 1500, q: .8, level: .8, at })),
+  moo: () => tone(170, .9, { type: 'sawtooth', to: [[130, .8]], level: .2, lp: 650 }),
+  horn: () => tone(520, .5, { type: 'square', to: [[560, .4]], level: .06, lp: 2400 }),
+};
+const PADS = [['🔔', () => ART_SOUNDS.bell()], ['🥁', () => { tone(130, .25, { to: [[50, .2]], level: .5 }); hiss(.05, { freq: 3000, level: .2 }); }],
+  ['👏', () => ART_SOUNDS.clap()], ['🐶', () => bark()]];
+
+// ---- the apps ----
+// Each app builds itself inside `body` and returns a function that tidies up when it closes.
+const CONTACTS = [['🐶', 'Puppy', 'bark'], ['🐱', 'Kitty', 'meow'], ['👩', 'Mama', 'hello'], ['👨', 'Papa', 'hello'], ['👵', 'Grandma', 'hello'], ['👴', 'Grandpa', 'hello'], ['🎅', 'Santa', 'hoho']];
+let busy = false; // music is playing on purpose: wait longer before locking
+// Shows one of the other games inside the phone, without its way out.
+function embed(body, url, color) {
+  body.style.background = color;
+  const f = make('iframe');
+  f.src = url; f.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;border:0';
+  f.addEventListener('load', () => { try { for (const t of ['pointerdown', 'pointermove']) f.contentWindow.addEventListener(t, () => { lastTouch = performance.now(); }); } catch { /* ignore */ } });
+  body.appendChild(f);
+  return () => f.remove();
+}
+// Follows every finger for the painting games. A finger that vanished (the iPad cancels it when it slides into a blocked
+// area or over the edge) picks up again as soon as it is seen moving, and a finger that lands on the status bar counts too.
+function trackFingers(canvas, { start, move }) {
+  const on = new Map(), skip = new Set(); let seen = 0;
+  const mine = t => t === canvas || !!(t.closest && t.closest('#status'));
+  const go = (id, x, y) => { on.set(id, 1); lastTouch = performance.now(); start(id, x, y); };
+  const H = {
+    pointerdown(e) { seen = performance.now(); if (mine(e.target)) go(e.pointerId, e.clientX, e.clientY); else skip.add(e.pointerId); },
+    pointermove(e) {
+      if (skip.has(e.pointerId) || !(e.buttons || e.pointerType === 'touch')) return;
+      seen = lastTouch = performance.now();
+      if (on.has(e.pointerId)) move(e.pointerId, e.clientX, e.clientY); else go(e.pointerId, e.clientX, e.clientY);
+    },
+    pointerup(e) { on.delete(e.pointerId); skip.delete(e.pointerId); },
+    pointercancel(e) { on.delete(e.pointerId); },
+    touchmove(e) { // only when the browser has stopped sending pointer events for a finger that is still down
+      if (performance.now() - seen < 150) return;
+      for (const t of e.changedTouches) if (mine(t.target)) { const id = 't' + t.identifier; if (on.has(id)) move(id, t.clientX, t.clientY); else go(id, t.clientX, t.clientY); }
+    },
+    touchend(e) { for (const t of e.changedTouches) on.delete('t' + t.identifier); if (!e.touches.length) { on.clear(); skip.clear(); } },
+  };
+  H.touchcancel = e => { for (const t of e.changedTouches) on.delete('t' + t.identifier); };
+  for (const k in H) addEventListener(k, H[k]);
+  return () => { for (const k in H) removeEventListener(k, H[k]); };
+}
+const APPS = {
+  phone: { name: 'Phone', icon: '📞', bg: 'linear-gradient(#6ee07b,#2fb14a)', light: true, build(body) {
+    let timers = [];
+    const clear = () => { timers.forEach(clearTimeout); timers.forEach(clearInterval); timers = []; };
+    function contacts() {
+      clear(); root.classList.toggle('statusDark', !prefs.dark);
+      body.innerHTML = '<div class="title">Contacts</div>';
+      const list = make('div', 'list');
+      for (const [face, name, sound] of CONTACTS) {
+        const row = make('div', 'row', `<div class="avatar">${face}</div>${name}`);
+        pressable(row, () => { play('tock'); call(face, name, sound); });
+        list.appendChild(row);
+      }
+      body.appendChild(list);
+    }
+    function call(face, name, sound) {
+      clear(); root.classList.remove('statusDark');
+      body.innerHTML = `<div style="position:absolute;inset:0;background:linear-gradient(#4b5d73,#1c2430);color:#fff;text-align:center">
+       <div style="position:absolute;top:44px;bottom:76px;left:0;right:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly">
+        <div><div style="font-size:20px;opacity:.8" class="state">calling…</div>
+        <div style="font-size:min(44px,6dvh);font-weight:600;margin-top:4px">${name}</div></div>
+        <div class="avatar face" style="width:min(200px,26dvh);height:min(200px,26dvh);font-size:min(130px,17dvh)">${face}</div>
+        <div style="display:flex;justify-content:center;gap:50px">
+          ${['🔇 mute', '⌨️ keypad', '🔊 speaker'].map(b => `<div class="cb" style="text-align:center"><div style="width:min(86px,12dvh);height:min(86px,12dvh);border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:min(38px,5.5dvh)">${b.split(' ')[0]}</div><div style="margin-top:8px">${b.split(' ')[1]}</div></div>`).join('')}
+        </div>
+        <div class="hang" style="width:min(104px,15dvh);height:min(104px,15dvh);border-radius:50%;background:#ff3b30;display:flex;align-items:center;justify-content:center;font-size:min(48px,7dvh);flex:none">📞</div>
+      </div></div>`;
+      const faceEl = body.querySelector('.face'), state = body.querySelector('.state');
+      play('ring'); timers.push(setTimeout(() => play('ring'), 1600));
+      timers.push(setTimeout(() => {
+        let secs = 0;
+        play(sound); bounce(faceEl);
+        state.textContent = '00:00';
+        timers.push(setInterval(() => {
+          secs++;
+          state.textContent = `${String(Math.floor(secs / 60)).padStart(2, '0')}:${String(secs % 60).padStart(2, '0')}`;
+          if (secs % 4 === 0) { play(sound); bounce(faceEl); }
+        }, 1000));
+      }, 3200));
+      faceEl.addEventListener('pointerdown', e => { play(sound); bounce(faceEl); hearts(e.clientX, e.clientY); });
+      body.querySelectorAll('.cb').forEach(b => b.addEventListener('pointerdown', () => {
+        const c = b.firstElementChild; const on = c.style.background.includes('255, 255, 255, 0.9');
+        c.style.background = on ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.9)'; play(on ? 'toggleOff' : 'toggleOn');
+      }));
+      body.querySelector('.hang').addEventListener('pointerdown', () => { play('hangup'); state.textContent = 'call ended'; clear(); timers.push(setTimeout(contacts, 900)); });
+    }
+    contacts();
+    return clear;
+  } },
+
+  messages: { name: 'Messages', icon: '💬', bg: 'linear-gradient(#6ee07b,#2fb14a)', light: true, build(body) {
+    body.innerHTML = `<div style="text-align:center;padding:46px 0 10px;border-bottom:1px solid var(--line);background:var(--card)">
+        <div class="avatar" style="margin:0 auto">🐶</div><div style="font-size:15px;margin-top:4px">Puppy</div></div>
+      <div class="thread" style="position:absolute;top:150px;bottom:150px;left:0;right:0;overflow:hidden;padding:20px 26px;display:flex;flex-direction:column;justify-content:flex-end;gap:12px"></div>
+      <div class="keys" style="position:absolute;bottom:40px;left:0;right:0;display:flex;justify-content:center;gap:14px;padding:12px"></div>`;
+    const thread = body.querySelector('.thread');
+    const bubble = (text, mine) => {
+      const b = make('div', '', text);
+      b.style.cssText = `align-self:${mine ? 'flex-end' : 'flex-start'};max-width:70%;padding:10px 18px;border-radius:24px;font-size:${/^\p{Extended_Pictographic}+$/u.test(text) ? 54 : 24}px;
+        background:${mine ? '#0a84ff' : 'var(--card)'};color:${mine ? '#fff' : 'var(--text)'};animation:fadein .25s`;
+      thread.appendChild(b);
+      while (thread.children.length > 14) thread.firstElementChild.remove();
+      return b;
+    };
+    bubble('Woof! Hi! 🐾', false);
+    let timer = 0;
+    for (const emoji of ['😀', '🐶', '❤️', '🍎', '🎄', '⭐️', '🎈', '👋']) {
+      const k = make('div', '', emoji);
+      k.style.cssText = 'width:76px;height:76px;border-radius:20px;background:var(--card);font-size:46px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.12)';
+      pressable(k, () => {
+        play('whoosh'); bubble(emoji, true); bounce(k);
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          const dots = bubble('•••', false);
+          timer = setTimeout(() => {
+            dots.remove();
+            const reply = rand(['🐶', '🦴', '❤️', '🐾', '😊', 'Woof!', 'Woof woof! 🐶', emoji]);
+            bubble(reply, false);
+            reply.startsWith('Woof') ? play('bark') : play('ding');
+          }, 700);
+        }, 500);
+      });
+      body.querySelector('.keys').appendChild(k);
+    }
+    return () => clearTimeout(timer);
+  } },
+
+  photos: { name: 'Photos', icon: '🌼', bg: 'linear-gradient(#fff,#f1f1f1)', light: true, build(body) {
+    const items = [...photos.map(url => ({ url })), ...BUILT_IN.map(([emoji, name], i) => ({ emoji, name, grad: GRADS[i % GRADS.length] }))];
+    body.innerHTML = '<div class="title">Photos</div>';
+    const grid = make('div');
+    grid.style.cssText = `position:absolute;top:calc(58px + min(40px, 5.6dvh));bottom:0;left:0;right:0;overflow:hidden;display:grid;grid-template-columns:repeat(${innerWidth > innerHeight ? 6 : 4},1fr);align-content:start;gap:4px;padding:0 4px 60px`;
+    let drag = null; // drag up and down to scroll, tap to open
+    grid.addEventListener('pointerdown', e => { drag = { id: e.pointerId, y: e.clientY, top: grid.scrollTop, moved: false }; });
+    grid.addEventListener('pointermove', e => { if (!drag || drag.id !== e.pointerId) return; const dy = e.clientY - drag.y; if (Math.abs(dy) > 10) drag.moved = true; if (drag.moved) grid.scrollTop = drag.top - dy; });
+    const fill = (e, it, size) => it.url
+      ? (e.style.background = `#222 url(${it.url}) center/${size} no-repeat`)
+      : (e.style.background = it.grad, e.textContent = it.emoji);
+    items.forEach((it, i) => {
+      const t = make('div');
+      t.style.cssText = 'aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:min(12vw,90px)';
+      fill(t, it, 'cover');
+      t.addEventListener('pointerup', () => { if (drag && !drag.moved) { play('tock'); view(i); } drag = null; });
+      grid.appendChild(t);
+    });
+    body.appendChild(grid);
+    function view(i) {
+      const v = make('div');
+      v.style.cssText = 'position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:min(50vw,420px);z-index:2;animation:fadein .2s';
+      const show = () => { v.textContent = ''; fill(v, items[i], 'contain'); };
+      show();
+      let x0 = 0;
+      v.addEventListener('pointerdown', e => { x0 = e.clientX; });
+      v.addEventListener('pointerup', e => {
+        const dx = e.clientX - x0;
+        if (Math.abs(dx) < 30) { v.remove(); play('close'); return; }
+        i = (i + (dx < 0 ? 1 : -1) + items.length) % items.length; show(); play('tock');
+      });
+      body.appendChild(v);
+    }
+  } },
+
+  music: { name: 'Music', icon: '🎵', bg: 'linear-gradient(#ff6b81,#fa233b)', light: true, build(body) {
+    const SPEEDS = [['🐢', .7], ['🚶', 1], ['🐇', 1.35]];
+    let song = 0, playing = false, speedIx = 1, arr = arrange(SONGS[0]), idx = 0, start = 0, gain = null, sched = 0, visuals = [];
+    const beatSec = () => SONGS[song].beat / SPEEDS[speedIx][1];
+    body.innerHTML = `<div style="position:absolute;top:40px;bottom:100px;left:0;right:0;display:flex;flex-direction:column;align-items:center;justify-content:space-evenly;text-align:center">
+      <div class="thumbs" style="display:flex;gap:8px;justify-content:center;flex-wrap:nowrap"></div>
+      <div class="art" style="width:min(58vw,30dvh,400px);aspect-ratio:1;border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:min(30vw,17dvh,210px);box-shadow:0 20px 50px rgba(0,0,0,.3);transition:transform .12s;flex:none"></div>
+      <div><div class="name" style="font-size:min(32px,4dvh);font-weight:700"></div><div style="font-size:min(22px,2.8dvh);color:var(--sub);margin-top:2px">Puppy Band</div></div>
+      <div style="width:min(70vw,520px);height:8px;border-radius:4px;background:var(--line)"><div class="bar" style="height:100%;width:0;border-radius:4px;background:var(--text)"></div></div>
+      <div style="display:flex;justify-content:center;align-items:center;gap:min(56px,6vw);font-size:min(56px,6dvh)">
+        <div class="speed"></div><div class="prev">⏮</div><div class="play" style="font-size:min(84px,9dvh)">▶️</div><div class="next">⏭</div><div class="dice">🎲</div></div>
+      <div class="pads" style="display:flex;gap:min(26px,3vw)"></div></div>`;
+    const $$ = c => body.querySelector(c);
+    const art = $$('.art'), bar = $$('.bar');
+    const thumbs = SONGS.map((s, i) => {
+      const t = make('div', '', s.art);
+      t.style.cssText = `width:min(7vw,6dvh,62px);height:min(7vw,6dvh,62px);border-radius:14px;background:${s.grad};display:flex;align-items:center;justify-content:center;font-size:min(4.2vw,3.6dvh,36px);border:3px solid transparent`;
+      t.addEventListener('pointerdown', () => { bounce(t); choose(i, true); });
+      $$('.thumbs').appendChild(t);
+      return t;
+    });
+    PADS.forEach(([emoji, sound], i) => {
+      const p = make('div', '', emoji);
+      p.style.cssText = `width:min(84px,9dvh);height:min(84px,9dvh);border-radius:50%;background:var(--card);box-shadow:0 3px 10px rgba(0,0,0,.18);display:flex;align-items:center;justify-content:center;font-size:min(46px,5dvh);transition:transform .1s`;
+      p.addEventListener('pointerdown', e => {
+        try { wake(); sound(); } catch { /* no sound */ }
+        p.style.transform = 'scale(1.2)'; setTimeout(() => { p.style.transform = ''; }, 120);
+        hearts(e.clientX, e.clientY, [emoji, '✨']);
+      });
+      $$('.pads').appendChild(p);
+    });
+    function show() {
+      const s = SONGS[song];
+      art.textContent = s.art; art.style.background = s.grad; $$('.name').textContent = s.name;
+      thumbs.forEach((t, i) => { t.style.borderColor = i === song ? 'var(--text)' : 'transparent'; });
+      $$('.speed').textContent = SPEEDS[speedIx][0];
+      $$('.play').textContent = playing ? '⏸' : '▶️';
+    }
+    // Look a little ahead and schedule notes on the audio clock, so the band keeps steady time.
+    function schedule() {
+      const horizon = audio.currentTime + .3;
+      for (;;) {
+        if (idx >= arr.ev.length) { // song finished: carry straight on with the next one
+          const endAt = start + arr.total * beatSec();
+          if (endAt > horizon) return;
+          song = (song + 1) % SONGS.length; arr = arrange(SONGS[song]); idx = 0; start = endAt + beatSec();
+          later(start, show);
+          continue;
+        }
+        const e = arr.ev[idx], at = start + e.t * beatSec();
+        if (at > horizon) return;
+        idx++;
+        const o = { at: Math.max(0, at - audio.currentTime), dest: gain };
+        if (e.k === 'mel') {
+          const len = Math.max(e.b * beatSec() * 1.3, .45);
+          tone(NOTE(e.n + 12), len, { ...o, level: .13 }); tone(NOTE(e.n + 24), len * .6, { ...o, level: .025, type: 'triangle' });
+          const t = e.t, total = arr.total;
+          later(at, () => { bar.style.width = `${(t / total) * 100}%`; });
+        } else if (e.k === 'bass') tone(NOTE(e.n), beatSec() * 1.6, { ...o, type: 'triangle', level: .16 });
+        else if (e.k === 'chord') e.ch.forEach(n => tone(NOTE(n), beatSec() * .7, { ...o, level: .03, type: 'triangle' }));
+        else if (e.k === 'kick') { tone(110, .16, { ...o, to: [[45, .14]], level: .3 }); later(at, beat); }
+        else if (e.k === 'hat') hiss(.035, { ...o, freq: 8000, kind: 'highpass', level: .05 });
+        else if (e.k === 'bell') hiss(.09, { ...o, freq: 7500, kind: 'highpass', level: .07 });
+      }
+    }
+    function later(at, fn) { visuals.push(setTimeout(fn, Math.max(0, (at - audio.currentTime) * 1000))); }
+    let flip = false;
+    function beat() { // the album art dances and little notes fly out
+      flip = !flip;
+      art.style.transform = `scale(1.06) rotate(${flip ? 3 : -3}deg)`;
+      setTimeout(() => { art.style.transform = ''; }, 110);
+      const r = art.getBoundingClientRect();
+      if (flip) hearts(r.left + r.width * (.2 + Math.random() * .6), r.top + r.height * .3, ['🎵', '🎶', SONGS[song].art]);
+    }
+    function play() {
+      try { wake(); } catch { return; }
+      gain = audio.createGain(); gain.connect(master);
+      start = audio.currentTime + .15 - (arr.ev[idx] ? arr.ev[idx].t : 0) * beatSec();
+      playing = busy = true; schedule(); sched = setInterval(schedule, 50); show();
+    }
+    function pause() {
+      playing = busy = false; clearInterval(sched); visuals.forEach(clearTimeout); visuals = [];
+      if (gain) { gain.gain.setTargetAtTime(0, audio.currentTime, .03); const g = gain; setTimeout(() => g.disconnect(), 500); gain = null; }
+      // resume from the last melody note that sounded
+      while (idx > 0 && arr.ev[idx - 1] && start + arr.ev[idx - 1].t * beatSec() > audio.currentTime) idx--;
+      while (idx > 0 && arr.ev[idx].k !== 'mel') idx--;
+      show();
+    }
+    function choose(i, autoplay) {
+      const was = playing || autoplay;
+      if (playing) pause();
+      song = (i + SONGS.length) % SONGS.length; arr = arrange(SONGS[song]); idx = 0; bar.style.width = 0;
+      show(); try { wake(); SOUNDS.tock(); } catch { /* no sound */ }
+      if (was) play();
+    }
+    $$('.play').addEventListener('pointerdown', () => { try { wake(); SOUNDS.tock(); } catch { /* */ } playing ? pause() : play(); });
+    $$('.prev').addEventListener('pointerdown', () => choose(song - 1));
+    $$('.next').addEventListener('pointerdown', () => choose(song + 1));
+    $$('.dice').addEventListener('pointerdown', e => { bounce(e.currentTarget); choose(Math.floor(Math.random() * SONGS.length), true); });
+    $$('.speed').addEventListener('pointerdown', () => {
+      const now = audio ? audio.currentTime : 0, beatNow = playing ? (now - start) / beatSec() : 0;
+      speedIx = (speedIx + 1) % SPEEDS.length;
+      if (playing) start = now - beatNow * beatSec();
+      try { wake(); SOUNDS.tock(); } catch { /* */ }
+      show();
+    });
+    art.addEventListener('pointerdown', e => { // tap the frog (or bell, star, cow...)
+      try { wake(); ART_SOUNDS[SONGS[song].sound](); } catch { /* no sound */ }
+      art.animate([{ transform: 'none' }, { transform: 'translateY(-14%) scale(1.12) rotate(-6deg)' }, { transform: 'scale(.95)' }, { transform: 'none' }], { duration: 500, easing: 'ease-out' });
+      hearts(e.clientX, e.clientY, [SONGS[song].art, '❤️', '✨']);
+    });
+    show();
+    return () => { if (playing) pause(); };
+  } },
+
+  dance: { name: 'Dance', icon: '🪩', bg: 'linear-gradient(#ff5fa8,#6a2bd9)', build(body) {
+    // Every dancer is one part of the band. Tap a dancer to send it to sleep or wake it up, and its part stops or joins in.
+    // The music is made up as it goes: each song gets its own key, speed, chords, tunes, instruments and order of sections
+    // (about a minute and a half to two minutes), and after two songs the band moves on to another style by itself.
+    const PENTA = [0, 2, 4, 7, 9];
+    const STYLES = [
+      { icon: '🪩', wear: '👑', kit: 'disco', bpm: [110, 120], bg: 'linear-gradient(#22083f,#6d1b8f 60%,#d6407f)',
+        progs: ['Am F C G', 'Dm7 G C Am', 'F G Em Am', 'Am Am F G', 'F G Am C', 'C G Am F', 'Dm7 Em7 F G'],
+        kick: ['x...x...x...x...', 'x...x...x...x.o.'], snare: ['....x.......x...', '....x..o....x...'], hat: ['..O...O...O...O.', 'x.O.x.O.x.O.x.O.', 'xoxoxoxoxoxoxoxo'],
+        clap: ['....x.......x...', '....x.......x.xx', '....x..x....x...'], bass: ['0.1.0.1.0.1.0.1.', '0..0..1.0..0.51.', '0...0.1.0...5.1.'], stab: ['..x..x....x..x..', '..x...x...x...x.', 'x.....x...x.....'],
+        lead: ['x..x..x...x.x...', 'x...x.x...x.....', '..x.x.x.x...x...', 'x.x...x.x.......'], voices: ['synth', 'ep', 'brass', 'bells'], chordVoices: ['ep', 'guitar', 'pad'] },
+      { icon: '🏝️', wear: '🌺', kit: 'island', bpm: [90, 102], bg: 'linear-gradient(#0a6a8a,#2bb5a0 55%,#ffd27a)',
+        progs: ['C Am F G', 'C F G F', 'F C G Am', 'C C F G', 'Am F C G', 'F G C C'],
+        kick: ['x.......x.x.....', '........x.......', 'x.....x.x.......'], snare: ['....x.......x...', '...x..x....x..x.'], hat: ['x.oxx.oxx.oxx.ox', 'x.x.x.x.x.x.x.x.', 'x..ox..ox..ox..o'],
+        clap: ['...x..x....x..x.', '....x.......x...', 'x..x..x.....x...'], bass: ['0..0..5.1..0..5.', '0.....3.5.......', '0..3..5.....5...'], stab: ['..x...x...x...x.', '..xx..x...xx..x.'],
+        lead: ['x..x..x.x..x....', 'x..x..x.....x...', '..x..x..x.......', 'x.x..x..x.......'], voices: ['marimba', 'bells', 'flute', 'guitar'], chordVoices: ['guitar', 'ep'] },
+      { icon: '🏮', wear: '🌸', kit: 'taiko', bpm: [112, 126], scales: [[9, 0, 2, 4, 7], [9, 11, 0, 4, 5]], bg: 'linear-gradient(#1a1440,#8a1f2d 60%,#ff9d4a)',
+        progs: ['Am Am G Am', 'Am Dm Am Am', 'Am Am F Am', 'F F Am Am', 'Am F Am Am'],
+        kick: ['x..x..x.x...x...', 'x...x...x.x.x...', 'x.....x.x..x....'], snare: ['..x..x....x.x.xx', '....x.x.....x.x.', '..o...o...o.x...'], hat: ['x...x.x.x...x.x.', 'x...x...x...x...'],
+        clap: ['x.x.x...x.x.x...', 'x.x.x.x.x.x.x...', '....x.......x...'], bass: ['0.......0...5...', '0...0...0.......', '0.....5.0.......'], stab: ['........x...x...', 'x.......x.......', '....x.......x...'],
+        lead: ['x.x.x...x.x.....', 'x...x.x.x.......', 'x..xx...x...x...', 'x.x.x.x.x.......'], voices: ['flute', 'koto', 'marimba'], chordVoices: ['koto', 'pad'] },
+      { icon: '🚀', wear: '⭐️', kit: 'space', bpm: [96, 108], bg: 'linear-gradient(#050a24,#1c2f7a 60%,#2fa3c9)',
+        progs: ['F G Em Am', 'Am F C G', 'FM7 C G Am', 'C Em F G', 'Am Em F C'],
+        kick: ['x.....x...x.....', 'x..x..x...x.....', 'x.........x.....'], snare: ['....x.......x...', '........x.......'], hat: ['x.x.x.xxx.x.x.xx', '..x...x...x...x.', 'xoxoxoxoxoxoxoxo'],
+        clap: ['....x..x....x...', '....x.......x...'], bass: ['0.00..0.0.00..5.', '0.....0...1.....', '0...0...0...5.1.'], stab: ['x...............', 'x.......x.......'],
+        lead: ['x...x...x.......', 'x...x...x...x...', 'x.....x.x.......', '....x.x.x.......'], voices: ['soft', 'bells', 'synth', 'ep'], chordVoices: ['pad'] },
+      { icon: '🎷', wear: '🎩', kit: 'jazz', bpm: [116, 134], swing8: 1, bg: 'linear-gradient(#1d120c,#7a3b1d 60%,#e0a040)',
+        progs: ['Dm7 G7 CM7 Am7', 'CM7 Am7 Dm7 G7', 'FM7 Em7 Dm7 G7', 'CM7 FM7 Em7 Am7', 'Am7 Dm7 G7 CM7'],
+        kick: ['x.......o.......', 'o...o...o...o...', 'x.........o.....'], snare: ['....o.......o...', '......o.....o...', '....o.....o.....'], hat: ['x...x.o.x...x.o.', 'x...x.o.x.o.x.o.'],
+        clap: ['....x.......x...'], bass: ['0...3...5...a...', '0...5...3...a...', '0...3...5...3...', '0...1...5...a...'], stab: ['......x.......x.', 'x.....x.........', '..x.........x...'],
+        lead: ['x...x.x...x.x...', '..x.x...x.x.....', 'x.x.x.....x.....', 'x.....x.x...x...'], voices: ['clarinet', 'ep', 'brass', 'guitar'], chordVoices: ['ep', 'guitar'] },
+      { icon: '🤠', wear: '🌻', kit: 'country', bpm: [100, 114], bg: 'linear-gradient(#3b7dbd,#f3c46b 62%,#a8622d)',
+        progs: ['C C F C', 'C F C G', 'F C G C', 'C Am F G', 'G F C C', 'C G F C'],
+        kick: ['x.......x.......', 'x.......x.x.....'], snare: ['....x.......x...', '..o.x.o...o.x.o.'], hat: ['..x...x...x...x.', 'x.oxx.oxx.oxx.ox'],
+        clap: ['....x.......x...', '....x.......x.x.'], bass: ['0...5...0...5...', '0...5...0...3.5.', '0...3...5...a...'], stab: ['..x...x...x...x.', '..x...x...xx..x.'],
+        lead: ['x.x.x...x.x.....', 'x...x.x.x...x...', 'x.xxx...x.......', '..x.x.x.x.......'], voices: ['guitar', 'whistle', 'clarinet', 'marimba'], chordVoices: ['guitar'] },
+      { icon: '🎊', wear: '🦜', kit: 'samba', bpm: [94, 106], bg: 'linear-gradient(#0b5a3c,#1fa35b 50%,#ffcf33)',
+        progs: ['CM7 Am7 Dm7 G7', 'Dm7 G7 CM7 CM7', 'FM7 G7 Em7 Am7', 'Am7 Dm7 G7 CM7', 'CM7 CM7 FM7 G7'],
+        kick: ['o..xx..oo..xx..o', 'o...x..oo...x...', 'o..ox...o..ox...'], snare: ['x.ox.ox.x.ox.ox.', '..x..x....x..x..', 'x..x..x...x..x..'], hat: ['xooxxooxxooxxoox', 'x.oxx.oxx.oxx.ox'],
+        clap: ['x..x..x...x.x...', 'x..x...x..x.x...'], bass: ['0..5..0.0..5..0.', '0...5..00...5...', '0..0..5.....5...'], stab: ['x..x..x...x..x..', '..x..x....x.x...'],
+        lead: ['x..x..x...x.x...', '..x.x..x..x.....', 'x.x..x..x.......', 'x..x.x......x...'], voices: ['flute', 'whistle', 'marimba', 'brass'], chordVoices: ['guitar', 'ep'] },
+      { icon: '🌙', wear: '☁️', kit: 'chill', bpm: [72, 82], swing16: .5, bg: 'linear-gradient(#15172f,#39437a 60%,#a986b8)',
+        progs: ['FM7 Em7 Dm7 CM7', 'Am7 FM7 CM7 G', 'CM7 Am7 FM7 G7', 'Dm7 Am7 FM7 CM7', 'CM7 Em7 FM7 FM7'],
+        kick: ['x.....x...x.....', 'x......x..x.....', 'x.........x.....'], snare: ['....x.......x...', '....x.......x..o'], hat: ['x.o.x.o.x.o.x.o.', 'xoxoxoxoxoxoxoxo', '..x...x...x...x.'],
+        clap: ['............x...', '....x.......x...'], bass: ['0.....0...5.....', '0.........3.5...', '0..............a'], stab: ['x...............', 'x.........x.....', '..x.......x.....'],
+        lead: ['x...x.....x.....', '..x...x.x.......', 'x.....x.........', '....x.x...x.....'], voices: ['ep', 'bells', 'soft', 'flute'], chordVoices: ['ep', 'pad'] },
+    ];
+    const BAND = [['🐻', 'drums', '#c98a4b'], ['🐸', 'bass', '#4dbb62'], ['🐰', 'clap', '#f28bb5'], ['🐶', 'lead', '#f2b90f'], ['🐱', 'stab', '#f58a1f'], ['🐧', 'arp', '#4f7fe0']];
+    const PARTS = BAND.map(b => b[1]);
+    const awake = { drums: true, bass: true, clap: true, lead: true, stab: false, arp: false };
+    body.style.color = '#fff';
+    body.innerHTML = `<div class="stage" style="position:absolute;inset:0;transition:background 1.2s;overflow:hidden">
+        ${[0, 1, 2, 3].map(i => `<div class="lamp" style="position:absolute;width:60vmin;height:60vmin;border-radius:50%;left:${i * 28 - 8}%;top:${i % 2 ? 30 : -6}%;animation:drift ${9 + i * 2}s ease-in-out ${-i * 3}s infinite alternate"></div>`).join('')}
+        <div class="floor" style="position:absolute;left:0;right:0;bottom:0;height:34%;display:grid;grid-template:1fr 1fr/repeat(8,1fr);gap:4px;opacity:.55;transition:opacity .2s"></div></div>
+      <div style="position:absolute;top:42px;bottom:56px;left:0;right:0;display:flex;flex-direction:column;align-items:center;pointer-events:none">
+        <div class="styles" style="display:flex;gap:min(16px,1.6vw);pointer-events:auto"></div>
+        <div class="band" style="flex:1;min-height:0;width:100%;display:grid;padding:1dvh 3vw;gap:1dvh 1vw"></div>
+        <div class="clap" style="pointer-events:auto;width:min(110px,14dvh);height:min(110px,14dvh);border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center;font-size:min(64px,8dvh);transition:transform .12s;flex:none">👏</div></div>`;
+    const q = c => body.querySelector(c);
+    q('.band').style.gridTemplate = innerWidth > innerHeight ? '1fr / repeat(6,1fr)' : '1fr 1fr / repeat(3,1fr)';
+    const tiles = Array.from({ length: 16 }, (_, i) => { const t = make('div'); t.style.cssText = `background:hsl(${i * 47 % 360},75%,58%);border-radius:6px;transition:opacity .25s;opacity:.35`; q('.floor').appendChild(t); return t; });
+    const timers = new Set();
+    const after = (ms, fn) => { const t = setTimeout(() => { timers.delete(t); fn(); }, Math.max(0, ms)); timers.add(t); };
+    const ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), chance = p => Math.random() < p;
+
+    // ---- instruments: everything goes through a compressor, with an echo for the melody ----
+    wake();
+    const out = audio.createDynamicsCompressor(), bus = audio.createGain(), echo = audio.createDelay(1), back = audio.createGain(), wet = audio.createGain(), warm = audio.createBiquadFilter();
+    bus.gain.value = .8; back.gain.value = .32; wet.gain.value = .28; warm.type = 'lowpass'; warm.frequency.value = 2600;
+    bus.connect(out); out.connect(master); echo.connect(warm); warm.connect(back); back.connect(echo); warm.connect(wet); wet.connect(bus);
+    const melody = audio.createGain(); melody.connect(bus); melody.connect(echo);
+    function osc(f, len, { type = 'sine', level = .1, at = 0, lp = 0, attack = .006, pluck = false, dest = melody } = {}) {
+      const t = audio.currentTime + at, o = audio.createOscillator(), v = audio.createGain();
+      o.type = type; o.frequency.value = f;
+      v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(level, t + attack);
+      if (!pluck) v.gain.setValueAtTime(level, t + Math.max(attack, len * .65));
+      v.gain.exponentialRampToValueAtTime(.0001, t + Math.max(len, attack + .03));
+      let node = o;
+      if (lp) { const fl = audio.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; node = o.connect(fl); }
+      node.connect(v).connect(dest); o.start(t); o.stop(t + Math.max(len, attack + .03) + .02);
+    }
+    const VOICE = { // f = pitch, len = seconds, o = { at, dest }, v = loudness
+      synth: (f, len, o, v = 1) => { osc(f, len, { ...o, type: 'sawtooth', lp: 1700, level: .06 * v }); osc(f * 1.006, len, { ...o, type: 'sawtooth', lp: 1700, level: .045 * v }); },
+      marimba: (f, len, o, v = 1) => { osc(f, .5, { ...o, pluck: true, level: .17 * v }); osc(f * 4, .1, { ...o, pluck: true, level: .035 * v }); },
+      bells: (f, len, o, v = 1) => { osc(f, 1.1, { ...o, pluck: true, level: .1 * v }); osc(f * 3, .5, { ...o, pluck: true, level: .022 * v }); },
+      ep: (f, len, o, v = 1) => { osc(f, len + .5, { ...o, pluck: true, level: .12 * v }); osc(f * 2, len + .2, { ...o, pluck: true, level: .035 * v }); osc(f * 5, .08, { ...o, pluck: true, level: .012 * v }); },
+      flute: (f, len, o, v = 1) => { osc(f, len, { ...o, attack: .04, level: .1 * v }); osc(f * 2, len, { ...o, attack: .05, level: .018 * v }); hiss(.07, { ...o, freq: f * 2, q: 3, level: .035 * v }); },
+      soft: (f, len, o, v = 1) => { osc(f, len * 1.4, { ...o, type: 'triangle', attack: .03, level: .1 * v }); osc(f * 2, len, { ...o, attack: .03, level: .025 * v }); },
+      brass: (f, len, o, v = 1) => { osc(f, len * .9, { ...o, type: 'sawtooth', lp: 1300, attack: .035, level: .085 * v }); osc(f * .997, len * .9, { ...o, type: 'sawtooth', lp: 900, attack: .05, level: .05 * v }); },
+      clarinet: (f, len, o, v = 1) => osc(f, len * .95, { ...o, type: 'square', lp: 1000, attack: .025, level: .065 * v }),
+      guitar: (f, len, o, v = 1) => { osc(f, .55, { ...o, pluck: true, type: 'triangle', level: .14 * v }); osc(f, .22, { ...o, pluck: true, type: 'sawtooth', lp: 2200, level: .045 * v }); },
+      koto: (f, len, o, v = 1) => { osc(f, .8, { ...o, pluck: true, type: 'triangle', level: .13 * v }); osc(f * 2, .3, { ...o, pluck: true, level: .05 * v }); },
+      whistle: (f, len, o, v = 1) => osc(f * 2, len * .9, { ...o, attack: .03, level: .05 * v }),
+      pad: (f, len, o, v = 1) => { osc(f, len * 1.15, { ...o, type: 'triangle', attack: .25, level: .06 * v }); osc(f * 1.004, len * 1.15, { ...o, type: 'sawtooth', lp: 700, attack: .3, level: .035 * v }); },
+    };
+    const d = (at, o) => ({ at, dest: bus, ...o });
+    const DRUM = {
+      kick(at, v) {
+        const k = S().kit;
+        if (k === 'taiko') { tone(115, .5, d(at, { to: [[62, .3]], level: .55 * v })); hiss(.05, d(at, { freq: 500, level: .3 * v })); }
+        else if (k === 'samba') tone(95, .35, d(at, { to: [[60, .25]], level: .5 * v }));
+        else if (k === 'jazz' || k === 'chill' || k === 'country') tone(110, .22, d(at, { to: [[50, .16]], level: .45 * v }));
+        else tone(150, .24, d(at, { to: [[48, .16]], level: .5 * v }));
+      },
+      snare(at, v) {
+        const k = S().kit;
+        if (k === 'taiko') { tone(880, .05, d(at, { type: 'triangle', level: .13 * v })); hiss(.03, d(at, { freq: 2400, level: .25 * v })); }
+        else if (k === 'island') { tone(420, .09, d(at, { to: [[330, .08]], level: .15 * v })); hiss(.06, d(at, { freq: 2200, level: .16 * v })); }
+        else if (k === 'samba') { hiss(.05, d(at, { freq: 3200, q: .7, level: .2 * v })); tone(330, .05, d(at, { type: 'triangle', level: .08 * v })); }
+        else if (k === 'jazz' || k === 'chill') hiss(.14, d(at, { freq: 2600, q: .5, level: .17 * v }));
+        else { hiss(.15, d(at, { freq: 1900, q: .6, level: .32 * v })); tone(190, .1, d(at, { type: 'triangle', level: .13 * v })); }
+      },
+      hat(at, v, open) {
+        const k = S().kit;
+        if (k === 'taiko') { tone(2100, .16, d(at, { level: .016 * v, type: 'triangle' })); tone(3170, .12, d(at, { level: .01 * v })); }
+        else if (k === 'jazz') hiss(.22, d(at, { freq: 7000, kind: 'highpass', level: .05 * v }));
+        else hiss(open ? .12 : .035, d(at, { freq: 8000, kind: 'highpass', level: (open ? .075 : .06) * v }));
+      },
+      tom: (at, v, n) => tone([210, 170, 135, 105][n % 4], .22, d(at, { to: [[[150, 120, 95, 70][n % 4], .18]], level: .38 * v })),
+      splash: at => hiss(1.1, d(at, { freq: 5500, kind: 'highpass', level: .07 })),
+      clap: (at, v = 1) => [0, .012, .026].forEach((x, i) => hiss(i === 2 ? .12 : .02, d(at + x, { freq: 1400, q: .9, level: .4 * v }))),
+    };
+
+    // ---- composing ----
+    const ROOT = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }, KIND = { '': [0, 4, 7], m: [0, 3, 7], 7: [0, 4, 7, 10], m7: [0, 3, 7, 10], M7: [0, 4, 7, 11] };
+    const chord = name => [ROOT[name[0]], KIND[name.slice(1)]];
+    const fit = (n, low) => ((n - low) % 12 + 12) % 12 + low; // same note, moved into the octave that starts at low
+    const inChord = (n, [root, kind]) => kind.includes(((n - root) % 12 + 12) % 12);
+    const nearest = (n, ch) => { for (let i = 0; i < 7; i++) { if (inChord(n + i, ch)) return n + i; if (inChord(n - i, ch)) return n - i; } return n; };
+    let style = 0, song = null, step = 0, next = audio.currentTime + .2, songsHere = 0, lastKey = 0, recent = [];
+    const S = () => STYLES[style], stepSec = () => 15 / song.bpm;
+    const forced = {}; // a dancer who was just woken plays at once, even if this section would leave it out
+
+    // An eight-bar tune: two little ideas that come back, like a real melody (idea 1, idea 2, idea 1, half stop, 1, 2, 1, full stop).
+    function tune(chords, scale, rhythms) {
+      const ladder = [0, 1, 2].flatMap(o => scale.map(n => n + 12 * o)).filter(n => n >= 0 && n <= 21).sort((a, b) => a - b);
+      const idea = () => { const r = rand(rhythms); return { r, moves: [...r].map(() => rand([-2, -1, -1, 0, 1, 1, 2])), from: ri(3, ladder.length - 4) }; };
+      const ideas = [idea(), idea()];
+      const ends = ['x...x...x.......', 'x.x.x...........', 'x.....x.........', 'x...x...........'];
+      return [0, 1, 0, 2, 0, 1, 0, 3].map((w, b) => {
+        const end = w > 1, { r, moves, from } = end ? { ...ideas[0], r: rand(ends) } : ideas[w], ks = [...r].flatMap((c, k) => c === 'x' ? [k] : []);
+        let pos = from;
+        return ks.map((k, i) => {
+          if (i) pos += moves[k];
+          if (pos < 0) pos = 1; if (pos >= ladder.length) pos = ladder.length - 2;
+          let n = ladder[pos];
+          const last = i === ks.length - 1;
+          if (k % 8 === 0 || (end && last)) n = nearest(n, chords[b]);
+          if (w === 3 && last) { const c = fit(chords[b][0], 0), up = c + 12; n = Math.abs(n - c) < Math.abs(n - up) ? c : up; }
+          return { k, n, len: Math.min(last ? (end ? 7 : 16 - k) : ks[i + 1] - k, end ? 7 : 5) };
+        });
+      });
+    }
+    // The same tune again, but not quite: a note left out, a passing note added.
+    const vary = t => t.map(bar => bar.flatMap(n => {
+      if (n.k && chance(.1)) return [];
+      if (n.len >= 4 && chance(.3)) return [{ ...n, len: 2 }, { k: n.k + 2, n: n.n + rand([-2, 2]), len: 2, passing: true }];
+      return [n];
+    }));
+    const snap = (n, scale) => { for (const x of [0, 1, -1, 2, -2]) if (scale.includes(((n + x) % 12 + 12) % 12)) return n + x; return n; };
+    const ARPS = [[0, 1, 2, 3, 4, 3, 2, 1], [0, 2, 1, 2, 3, 2, 1, 2], [0, null, 2, null, 1, null, 2, 3], [3, 2, 1, 0, 3, 2, 1, 0], [0, null, null, 2, null, null, 1, null]];
+    const FORMS = ['i4 A8 B8 a8 k4 B8 s8 B8', 'i4 A8 a8 B8 s8 k4 B8 A8', 'i4 B8 A8 B8 k4 s8 A8 B8', 'i4 A8 B8 k4 s8 a8 B8'];
+    const PLAYS = { i: ['drums', 'bass', 'stab', 'arp'], A: ['drums', 'bass', 'clap', 'lead', 'stab'], a: ['drums', 'bass', 'lead', 'arp', 'clap'], B: PARTS, k: ['lead', 'stab', 'arp'], s: PARTS };
+    function compose(full) {
+      const s = S(), scale = rand(s.scales || [PENTA]), pool = [...s.progs].sort(() => Math.random() - .5), voices = [...s.voices].sort(() => Math.random() - .5);
+      let key; do key = ri(-4, 4); while (key === lastKey); lastKey = key;
+      const part = (one, two) => {
+        const chords = `${one} ${two}`.split(' ').map(chord), p = { chords, arp: rand(ARPS) };
+        for (const x of ['kick', 'snare', 'hat', 'clap', 'bass', 'stab']) p[x] = [rand(s[x]), rand(s[x])];
+        p.lead = tune(chords, scale, s.lead); return p;
+      };
+      const A = part(pool[0], chance(.5) ? pool[0] : pool[1]), B = part(pool[1], pool[2]);
+      song = { key, scale, bpm: ri(...s.bpm), bars: [], chordVoice: rand(s.chordVoices), freeze: chance(.75) };
+      const form = rand(FORMS).split(' ').slice(full ? 1 : 0); // after a tap the whole band starts right away
+      form.forEach((f, si) => {
+        const kind = f[0], n = +f[1], base = kind === 'B' || kind === 'k' ? B : A, used = form.slice(0, si).some(x => x[0] === kind);
+        let lead = kind === 's' ? tune(base.chords, scale, s.lead) : base.lead; // a solo is a brand new tune over the same chords
+        if (used || kind === 'a') lead = vary(lead);
+        const voice = kind === 's' ? voices[2] || voices[0] : kind === 'a' || kind === 'k' ? voices[1] : voices[0];
+        for (let b = 0; b < n; b++) song.bars.push({ kind, b, base, voice, chord: base.chords[b], after: base.chords[(b + 1) % 8], lead: lead[b].map(x => x.passing ? { ...x, n: snap(x.n, scale) } : x),
+          last: b === n - 1, first: b === 0, freeze: kind === 'k' && b === n - 1 && song.freeze, second: kind === 'B' && used, fill: ri(0, 2) });
+      });
+      echo.delayTime.value = Math.min(.95, stepSec() * 3);
+      [...body.querySelectorAll('.lamp')].forEach((l, i) => { l.style.background = `radial-gradient(circle,hsla(${ri(0, 359)},85%,65%,.42),transparent 65%)`; });
+    }
+    function songOver() {
+      if (++songsHere >= 2) { // the band moves on to a style it has not played lately
+        const fresh = STYLES.map((_, i) => i).filter(i => !recent.includes(i));
+        setStyle(rand(fresh), false);
+      } else compose(false);
+      step = 0;
+    }
+
+    function playStep(i, time) {
+      const s = S(), k = i % 16, B = song.bars[Math.floor(i / 16)], p = B.base, sec = stepSec(), beatPos = k % 4, half = B.b % 2;
+      const late = (s.swing8 || 0) * [0, .33, .67, .33][beatPos] + (s.swing16 || 0) * (k % 2 ? .6 : 0);
+      const at = Math.max(0, time + late * sec - audio.currentTime) + Math.random() * .005, soft = () => .85 + Math.random() * .2;
+      if (k === 0) { // who plays in this bar: whoever is awake, minus those resting, but never an empty stage
+        const up = PARTS.filter(x => awake[x]), on = up.filter(x => PLAYS[B.kind].includes(x));
+        song.now = on.length >= Math.min(2, up.length) ? on : up;
+      }
+      const hush = B.freeze && k < 12 && awake.drums && !PARTS.some(x => forced[x] > performance.now());
+      const on = x => awake[x] && !hush && (song.now.includes(x) || forced[x] > performance.now());
+      const vol = c => (c === 'o' ? .45 : 1) * soft(), chordNow = B.chord, tr = song.key;
+      if (on('drums')) {
+        const filling = B.last && k >= 12 && B.kind !== 'k', light = B.kind === 'i' && B.b < 2;
+        if (B.first && k === 0 && B.kind !== 'i') DRUM.splash(at);
+        const kick = p.kick[half][k], snare = p.snare[half][k], hat = p.hat[0][k];
+        if (kick !== '.' && !(filling && k > 12)) DRUM.kick(at, vol(kick));
+        if (filling) { if (B.fill === 0) DRUM.snare(at, .5 + (k - 12) * .15); else if (B.fill === 1) DRUM.tom(at, .9, k - 12); else if (k % 2 === 0) DRUM.tom(at, .9, k - 12); }
+        else if (snare !== '.' && !light) DRUM.snare(at, vol(snare));
+        if (hat !== '.') DRUM.hat(at, vol(hat), hat === 'O');
+      }
+      if (B.freeze && k >= 12 && awake.drums) DRUM.tom(at, .7 + (k - 12) * .1, 15 - k);
+      const claps = p.clap[B.last ? 1 : 0];
+      if (claps[k] === 'x' && !hush) {
+        if (on('clap')) DRUM.clap(at, soft());
+        after(at * 1000, () => { q('.clap').style.transform = 'scale(1.18)'; after(120, () => { q('.clap').style.transform = ''; }); });
+      }
+      const b = p.bass[half][k];
+      if (on('bass') && b !== '.') {
+        const root = fit(chordNow[0] + tr, -20), then = fit(B.after[0] + tr, -20);
+        const n = b === 'a' ? then + (then > root ? -1 : 1) : root + (b === '1' ? 12 : b === '5' ? 7 : b === '3' ? chordNow[1][1] : 0);
+        let hold = 1; while (k + hold < 16 && p.bass[half][k + hold] === '.' && hold < 4) hold++;
+        osc(NOTE(n), sec * hold * .95, { at, dest: bus, type: 'triangle', level: .23 * soft() }); osc(NOTE(n), sec * hold * .8, { at, dest: bus, type: 'sawtooth', lp: 460, pluck: true, level: .13 });
+      }
+      const stabs = B.kind === 'k' ? 'x...............' : p.stab[half];
+      if (on('stab') && stabs[k] === 'x') {
+        const voice = B.kind === 'k' ? 'pad' : song.chordVoice, len = voice === 'pad' ? (stabs.indexOf('x', k + 1) > 0 ? 8 : 16) * sec : sec * 2;
+        chordNow[1].forEach((t, j) => VOICE[voice](NOTE(fit(chordNow[0] + t + tr, -5)), len, { at: at + (voice === 'guitar' || voice === 'koto' ? j * .012 : 0), dest: bus }, .5 * soft()));
+      }
+      if (on('lead') && !(B.kind === 'k' && half)) for (const n of B.lead) if (n.k === k) {
+        const v = soft() * (k % 4 ? .85 : 1);
+        VOICE[B.voice](NOTE(n.n + tr), n.len * sec * .95, { at, dest: melody }, v);
+        if (B.second && k % 4 === 0) VOICE[B.voice](NOTE(nearest(n.n + 12 - 9, chordNow) + tr), n.len * sec * .95, { at, dest: melody }, .4 * v); // a second voice when the chorus returns
+      }
+      if (on('arp') && (s.kit !== 'chill' || k % 2 === 0)) {
+        const a = p.arp[(s.kit === 'chill' ? k / 2 : k) % 8];
+        if (a !== null) { const [root, kind] = chordNow; VOICE.bells(NOTE(fit(root + tr, 7) + kind[a % 3] + 12 * Math.floor(a / 3)), .2, { at, dest: melody }, .3 * soft()); }
+      }
+      if (beatPos === 0) after(at * 1000, () => onBeat(Math.floor(i / 16), k / 4, B, hush));
+    }
+    const sched = setInterval(() => {
+      if (audio.currentTime - next > .5) next = audio.currentTime + .05; // came back after a pause
+      while (next < audio.currentTime + .18) {
+        if (step >= song.bars.length * 16) songOver();
+        playStep(step++, next); next += stepSec();
+      }
+    }, 40);
+
+    // ---- the dancers ----
+    const MOVES = [ // left arm, right arm, lean: on one beat and the next
+      [[25, -110, 7], [110, -25, -7]], [[150, -150, 0], [105, -105, 0]], [[-35, 35, 0], [45, -45, 0]],
+      [[160, -5, 9], [5, -160, -9]], [[90, -90, -10], [90, -90, 10]], [[150, -40, -6], [40, -150, 6]],
+      [[170, -170, 0], [20, -20, 0]], [[60, 60, 10], [-60, -60, -10]], [[125, -125, 12], [125, -125, -12]], [[0, -165, 5], [0, -120, -3]],
+    ];
+    const dancers = BAND.map(([face, part, color], i) => {
+      const el = make('div', '', `<svg viewBox="-10 -16 140 212" style="width:100%;height:100%;overflow:visible"><ellipse cx="60" cy="184" rx="34" ry="6" fill="rgba(0,0,0,.3)"/>
+        <g class="all"><g stroke="${color}" stroke-width="13" stroke-linecap="round"><line class="lL" x1="49" y1="136" x2="45" y2="176"/><line class="lR" x1="71" y1="136" x2="75" y2="176"/>
+        <line class="aL" x1="38" y1="100" x2="16" y2="126"/><line class="aR" x1="82" y1="100" x2="104" y2="126"/></g>
+        <ellipse cx="60" cy="114" rx="27" ry="33" fill="${color}"/><ellipse cx="60" cy="120" rx="15" ry="20" fill="rgba(255,255,255,.4)"/>
+        <text x="60" y="76" font-size="72" text-anchor="middle">${face}</text><text class="hat" x="60" y="16" font-size="32" text-anchor="middle"></text></g><text class="zz" x="92" y="22" font-size="34">💤</text></svg>`);
+      el.style.cssText = 'min-width:0;min-height:0;pointer-events:auto;transition:opacity .3s';
+      const part$ = c => el.querySelector('.' + c);
+      for (const [c, o] of [['aL', '38px 100px'], ['aR', '82px 100px'], ['lL', '49px 136px'], ['lR', '71px 136px'], ['all', '60px 178px']]) part$(c).style.cssText = `transform-origin:${o};transition:transform .2s ease-out`;
+      const o = { el, part, move: i, part$ };
+      o.refresh = () => { el.style.opacity = awake[part] ? 1 : .5; part$('zz').style.display = awake[part] ? 'none' : ''; if (!awake[part]) pose(o, [0, 0, 0], 0, 0); };
+      el.addEventListener('pointerdown', e => {
+        e.stopPropagation(); lastTouch = performance.now();
+        awake[part] = !awake[part]; o.refresh();
+        if (awake[part]) { forced[part] = performance.now() + 9000; hearts(e.clientX, e.clientY, [face, '🎶', '✨']); SOUNDS.pop(); } else { forced[part] = 0; SOUNDS.toggleOff(); }
+        el.animate([{ transform: 'none' }, { transform: 'translateY(-12%) rotate(180deg)' }, { transform: 'rotate(360deg)' }], { duration: 550, easing: 'ease-out' });
+        if (!Object.values(awake).some(Boolean)) after(2500, () => { // nobody left: somebody wakes up again
+          if (Object.values(awake).some(Boolean)) return;
+          awake.drums = awake.lead = true; dancers.forEach(x => x.refresh());
+        });
+      });
+      q('.band').appendChild(el);
+      return o;
+    });
+    function pose(o, [l, r, lean], up, leg) {
+      o.part$('aL').style.transform = `rotate(${l}deg)`; o.part$('aR').style.transform = `rotate(${r}deg)`;
+      o.part$('lL').style.transform = `rotate(${leg}deg)`; o.part$('lR').style.transform = `rotate(${leg}deg)`;
+      o.part$('all').style.transform = `translateY(${-up}px) rotate(${lean}deg)`;
+    }
+    dancers.forEach(o => o.refresh());
+    function onBeat(bar, beat, B, hush) {
+      q('.floor').style.opacity = hush ? .15 : .55;
+      if (hush) return; // everybody freezes until the drums come back
+      if (beat === 0 && B.first && B.kind === 'B') dancers.forEach((o, i) => { if (awake[o.part]) o.el.animate([{ transform: 'none' }, { transform: 'scaleX(-1)' }, { transform: 'none' }], { duration: 500, delay: i * 70 }); });
+      const gentle = B.kind === 'k' || S().kit === 'chill';
+      dancers.forEach((o, i) => {
+        if (!awake[o.part]) return;
+        const together = B.kind === 'B' && bar % 2 === 1 || bar % 4 === 3;
+        if (beat === 0) o.move = gentle ? [7, 2, 4][(i + bar) % 3] : together ? (bar * 7 + song.bpm) % MOVES.length : (i * 3 + bar) % MOVES.length;
+        const p = (beat + (together ? 0 : i)) % 2, star = B.kind === 's' && o.part === 'lead';
+        pose(o, MOVES[o.move][p], gentle ? 4 : star ? 20 : 9, p ? 12 : -12);
+        after(stepSec() * 2000, () => { if (awake[o.part]) o.part$('all').style.transform = `rotate(${MOVES[o.move][p][2]}deg)`; });
+      });
+      tiles.forEach((t, i) => {
+        const on = [(i + Math.floor(i / 8) + beat) % 2, (i % 8 + beat) % 4 < 2, Math.abs(i % 8 - 3.5) < beat + 1, Math.floor(i / 8) === beat % 2][Math.floor(bar / 4) % 4];
+        t.style.opacity = on ? .75 : .35;
+      });
+    }
+    const styleEls = STYLES.map((s, i) => {
+      const b = make('div', '', s.icon);
+      b.style.cssText = 'width:min(76px,11dvh,9.6vw);height:min(76px,11dvh,9.6vw);border-radius:24px;background:rgba(255,255,255,.22);display:flex;align-items:center;justify-content:center;font-size:min(46px,6.6dvh,5.8vw);border:4px solid transparent';
+      b.addEventListener('pointerdown', e => { e.stopPropagation(); lastTouch = performance.now(); setStyle(i, true); bounce(b); SOUNDS.tock(); });
+      q('.styles').appendChild(b); return b;
+    });
+    function setStyle(i, tapped) {
+      style = i; songsHere = 0; recent = [...recent.filter(x => x !== i), i].slice(-5);
+      compose(tapped); step = 0;
+      q('.stage').style.background = S().bg;
+      dancers.forEach(o => { o.part$('hat').textContent = S().wear; });
+      styleEls.forEach((b, j) => { b.style.borderColor = j === i ? '#fff' : 'transparent'; });
+    }
+    setStyle(night ? 7 : ri(0, 6), true); // the calm one at night, otherwise a surprise
+    q('.clap').addEventListener('pointerdown', e => {
+      e.stopPropagation(); lastTouch = performance.now();
+      DRUM.clap(0); hearts(e.clientX, e.clientY - 30, ['👏', '🎉', '⭐️']);
+      q('.clap').style.transform = 'scale(1.3)'; after(130, () => { q('.clap').style.transform = ''; });
+      dancers.forEach(o => { if (awake[o.part]) pose(o, [150, -150, 0], 20, 0); });
+    });
+    body.addEventListener('pointerdown', e => { // tapping the dance floor plays a note that always fits the music
+      const B = song.bars[Math.min(song.bars.length - 1, Math.floor(step / 16))], x = Math.floor(e.clientX / innerWidth * 8);
+      const notes = [0, 1, 2, 3].flatMap(o => song.scale.map(n => n + 12 * o)).sort((a, b) => a - b);
+      VOICE.marimba(NOTE(nearest(notes[3 + Math.min(7, x)], B.chord) + song.key), .3, { dest: melody });
+      hearts(e.clientX, e.clientY, ['🎵', '✨', '🎶']);
+    });
+    busy = true;
+    return () => { busy = false; clearInterval(sched); timers.forEach(clearTimeout); out.disconnect(); back.disconnect(); };
+  } },
+
+  fireworks: { name: 'Fireworks', icon: '🎆', bg: 'linear-gradient(#1b1f5e,#05060f)', build(body) {
+    // Tap to send up a rocket, drag for sparkles. A quiet one goes up by itself now and then, without sound.
+    body.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas>';
+    const c = body.querySelector('canvas'), W = c.width = innerWidth, H = c.height = innerHeight, x = c.getContext('2d');
+    body.style.background = 'linear-gradient(#050716,#101a48 75%,#2b2a5e)';
+    const bits = [], rockets = []; let raf = 0, last = performance.now(), quiet = last, tink = 0;
+    const SHAPES = {
+      ball: () => { const a = Math.random() * 7, v = Math.sqrt(Math.random()); return [Math.cos(a) * v, Math.sin(a) * v]; },
+      ring: i => { const a = i * 2.4; return [Math.cos(a), Math.sin(a)]; },
+      heart: i => { const a = i * 2.4, s = Math.sin(a); return [s * s * s, -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16]; },
+      star: i => { const a = i * 2.4, r = .55 + .45 * Math.abs(((a / (Math.PI * .4)) % 1) * 2 - 1); return [Math.sin(a) * r, -Math.cos(a) * r]; },
+      flower: i => { const a = i * 2.4, r = Math.abs(Math.cos(a * 2.5)); return [Math.cos(a) * r, Math.sin(a) * r]; },
+    };
+    function burst(r) {
+      const shape = SHAPES[rand(Object.keys(SHAPES))], hue = Math.random() * 360, two = Math.random() < .5 ? hue + 60 + Math.random() * 120 : hue, size = Math.min(W, H) * (.00032 + Math.random() * .00016);
+      for (let i = 0; i < 130; i++) { const [vx, vy] = shape(i), v = size * (i % 3 ? 1 : .55); bits.push({ x: r.x, y: r.y, vx: vx * v, vy: vy * v, life: 1, fade: .00045 + Math.random() * .0002, hue: i % 3 ? hue : two, r: 4 }); }
+      if (bits.length > 1100) bits.splice(0, bits.length - 1100);
+      if (r.silent) return;
+      const n = rand([0, 2, 4, 7, 9]);
+      try { hiss(.7, { freq: 300, to: 90, kind: 'lowpass', level: .6 }); [0, 7, 12, 16].forEach((t, i) => tone(NOTE(n + t), .9, { at: .05 + i * .07, level: .045 })); } catch { /* no sound */ }
+    }
+    const launch = (tx, ty, silent) => { rockets.push({ x: tx + (Math.random() - .5) * 60, y: H, sx: tx, sy: Math.min(ty, H * .8), t: 0, silent, hue: Math.random() * 360 }); if (!silent) try { wake(); tone(300, .45, { to: [[1100, .42]], level: .03 }); } catch { /* no sound */ } };
+    const spark = (px, py) => { for (let i = 0; i < 4; i++) { const a = Math.random() * 7, v = Math.random() * .12; bits.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: .9, fade: .0009, hue: 35 + Math.random() * 25, r: 3 }); } };
+    const loop = now => {
+      const dt = Math.min(now - last, 50); last = now;
+      x.clearRect(0, 0, W, H); x.lineCap = 'round';
+      for (let i = rockets.length - 1; i >= 0; i--) {
+        const r = rockets[i]; r.t += dt / 520; const e = 1 - (1 - Math.min(1, r.t)) ** 2, px = r.x + (r.sx - r.x) * e, py = H + (r.sy - H) * e;
+        x.fillStyle = `hsl(${r.hue},90%,75%)`; x.beginPath(); x.arc(px, py, 3.5, 0, 7); x.fill();
+        if (r.t >= 1) { rockets.splice(i, 1); burst({ x: r.sx, y: r.sy, silent: r.silent }); }
+      }
+      for (let i = bits.length - 1; i >= 0; i--) {
+        const b = bits[i]; b.life -= b.fade * dt; if (b.life <= 0) { bits.splice(i, 1); continue; }
+        b.vx *= 1 - .0012 * dt; b.vy = b.vy * (1 - .0012 * dt) + .00006 * dt; b.x += b.vx * dt; b.y += b.vy * dt;
+        x.strokeStyle = `hsla(${b.hue},95%,${58 + b.life * 22}%,${Math.min(1, b.life * 1.6)})`; x.lineWidth = b.r; x.beginPath(); x.moveTo(b.x - b.vx * 110, b.y - b.vy * 110); x.lineTo(b.x + .1, b.y); x.stroke();
+      }
+      if (now - quiet > 6000) { quiet = now; launch(W * (.15 + Math.random() * .7), H * (.15 + Math.random() * .35), true); }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    const stop = trackFingers(c, {
+      start(id, px, py) { quiet = performance.now(); launch(px, py, false); },
+      move(id, px, py) {
+        quiet = performance.now(); spark(px, py);
+        if (quiet - tink > 130) { tink = quiet; try { tone(NOTE(rand([24, 26, 28, 31, 33])), .25, { level: .018 }); } catch { /* no sound */ } }
+      },
+    });
+    return () => { stop(); cancelAnimationFrame(raf); body.style.background = ''; };
+  } },
+
+  peekaboo: { name: 'Peekaboo', icon: '🚪', bg: 'linear-gradient(#ffd9ec,#ff8fbf)', light: true, build(body) {
+    // Knock on a door and somebody is behind it: an animal with its sound, or one of her photos. Then it closes and somebody else moves in.
+    const moo = f => tone(f, .9, { type: 'sawtooth', lp: 700, level: .16, to: [[f * 1.25, .25], [f * .9, .85]] });
+    const WHO = [['🐶', () => bark()], ['🐱', SOUNDS.meow], ['🐮', () => moo(140)], ['🐑', () => [0, .09, .18, .27, .36].forEach(at => tone(430, .09, { at, type: 'sawtooth', lp: 1500, level: .1 }))],
+      ['🐥', () => [0, .14, .28].forEach(at => tone(2300, .09, { at, to: [[3100, .05]], level: .08 }))], ['🐸', () => [0, .22].forEach(at => tone(170, .16, { at, type: 'square', lp: 800, level: .12, to: [[240, .13]] }))],
+      ['🦉', () => [0, .35].forEach(at => tone(400, .28, { at, to: [[350, .25]], level: .15 }))], ['🐘', () => tone(330, .8, { type: 'sawtooth', lp: 1500, level: .11, to: [[620, .25], [480, .75]] })],
+      ['🐷', () => [0, .17, .3].forEach(at => hiss(.11, { at, freq: 420, q: 4, level: .7 }))], ['🦁', () => { moo(95); hiss(.8, { freq: 300, level: .3 }); }], ['🐻', () => SOUNDS.hello()], ['🐼', () => SOUNDS.hello()], ['🐵', () => [0, .13, .26, .39].forEach(at => tone(600, .1, { at, to: [[950, .08]], level: .1 }))], ['🎅', SOUNDS.hoho]];
+    const wide = innerWidth > innerHeight, COLORS = ['#e8473f', '#f2b90f', '#3fae5a', '#2f9fd8', '#7a5bd0', '#e8629f'];
+    body.style.background = 'linear-gradient(#fff3d6,#ffd9a8)';
+    body.innerHTML = `<div style="position:absolute;top:48px;bottom:62px;left:4vw;right:4vw;display:grid;gap:2.4vmin 3vw;grid-template:${wide ? '1fr 1fr / repeat(3,1fr)' : 'repeat(3,1fr) / 1fr 1fr'}"></div>`;
+    const timers = []; let bag = [];
+    const pickOne = () => { if (!bag.length) bag = [...WHO].sort(() => Math.random() - .5); return bag.pop(); };
+    COLORS.forEach((col, i) => {
+      const d = make('div', '', `<div class="in" style="position:absolute;inset:0;border-radius:24px;overflow:hidden;background:#4b2e20 center/cover;display:flex;align-items:center;justify-content:center;font-size:min(26vh,19vw)"><span></span></div>
+        <div class="door" style="position:absolute;inset:0;border-radius:24px;background:${col};transform-origin:left;transition:transform .45s cubic-bezier(.3,1.3,.5,1);box-shadow:inset 0 0 0 8px rgba(255,255,255,.35),0 6px 16px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:min(13vh,10vw)">${['⭐️', '🌙', '🌷', '⚽️', '🎈', '🍎'][i]}<div style="position:absolute;right:7%;top:50%;width:22px;height:22px;border-radius:50%;background:#ffe9a8;box-shadow:0 2px 4px rgba(0,0,0,.3)"></div></div>`);
+      d.style.cssText = 'position:relative;perspective:2600px;min-height:0';
+      const door = d.querySelector('.door'), inside = d.querySelector('.in'), face = inside.querySelector('span'); let open = false, who = null;
+      const say = () => { try { wake(); who ? who[1]() : SOUNDS.hello(); } catch { /* no sound */ } face.animate([{ transform: 'none' }, { transform: 'scale(1.2) rotate(-8deg)' }, { transform: 'scale(1.2) rotate(8deg)' }, { transform: 'none' }], 450); };
+      let shut = 0;
+      const closeLater = () => { clearTimeout(shut); shut = setTimeout(() => { door.style.transform = ''; open = false; }, 4500); timers[i] = shut; };
+      d.addEventListener('pointerdown', e => {
+        if (!open) {
+          open = true; play('tock');
+          const photo = photos.length && Math.random() < .35 ? rand(photos) : null;
+          who = photo ? null : pickOne(); face.textContent = who ? who[0] : ''; inside.style.backgroundImage = photo ? `url(${photo})` : 'radial-gradient(circle,#fff6d8,#ffc97a)';
+          door.style.transform = 'rotateY(-80deg)';
+          hearts(e.clientX, e.clientY, ['🎉', '✨', '💛']); timers.push(setTimeout(say, 160));
+        } else say();
+        closeLater();
+      });
+      body.firstChild.appendChild(d);
+    });
+    return () => { timers.forEach(clearTimeout); body.style.background = ''; };
+  } },
+
+  watercolor: { name: 'Watercolor', icon: '🎨', bg: 'linear-gradient(#fdf6e3,#e6d5b0)', light: true, build(body) {
+    // Wet paint spreads and mixes on the paper, and painting plays soft notes: higher up the page is higher in pitch.
+    const PAINTS = ['#f0616d', '#ff9a4d', '#ffd447', '#63c174', '#4fb3e8', '#6f7fe0', '#d77bd0', 'rainbow'];
+    body.style.background = '#fdfaf2';
+    body.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%"></canvas><div class="pal" style="position:absolute;left:0;right:0;bottom:54px;display:flex;justify-content:center;gap:min(14px,1.4vw)"></div>';
+    const c = body.querySelector('canvas'), scale = Math.min(devicePixelRatio || 1, 1.5);
+    c.width = innerWidth * scale; c.height = innerHeight * scale;
+    const g = c.getContext('2d'); g.scale(scale, scale);
+    function paper() {
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.fillStyle = '#fdfaf2'; g.fillRect(0, 0, innerWidth, innerHeight);
+      g.fillStyle = '#d9cfb8';
+      for (let i = 0; i < 2600; i++) { g.globalAlpha = Math.random() * .16; g.fillRect(Math.random() * innerWidth, Math.random() * innerHeight, 2, 1.5); }
+    }
+    paper();
+    let paint = PAINTS[7], hue = 200, lastNote = 0, raf = 0;
+    const brushes = new Map(), drops = [], size = Math.min(innerWidth, innerHeight) * .055;
+    const colour = () => paint === 'rainbow' ? `hsl(${hue = (hue + 5) % 360},82%,66%)` : paint;
+    function drop(x, y, r, color) {
+      drops.push({ x, y, r, color, life: 0, edge: Array.from({ length: 10 }, () => .72 + Math.random() * .56) });
+      if (drops.length > 260) drops.shift();
+    }
+    function blob(d, r) {
+      const pt = i => { const a = i * Math.PI / 5; return [d.x + Math.cos(a) * r * d.edge[i % 10], d.y + Math.sin(a) * r * d.edge[i % 10]]; };
+      g.beginPath();
+      for (let i = 0; i < 10; i++) { const a = pt(i), b = pt(i + 1), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; if (!i) { const z = pt(9); g.moveTo((z[0] + a[0]) / 2, (z[1] + a[1]) / 2); } g.quadraticCurveTo(a[0], a[1], mx, my); }
+      g.closePath();
+    }
+    const loop = () => {
+      g.globalCompositeOperation = 'multiply';
+      for (let i = drops.length - 1; i >= 0; i--) {
+        const d = drops[i], t = ++d.life / 16;
+        blob(d, d.r * (.5 + .75 * Math.sqrt(t)));
+        g.fillStyle = d.color; g.globalAlpha = .03 * (1 - t) + .012; g.fill();
+        if (t >= 1) { g.strokeStyle = d.color; g.lineWidth = 1.5; g.globalAlpha = .07; g.stroke(); drops.splice(i, 1); } // darker rim as it dries
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    function sing(y) {
+      const now = performance.now(); if (now - lastNote < 140) return; lastNote = now;
+      const scaleNotes = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24], n = scaleNotes[Math.max(0, Math.min(10, Math.floor((1 - y / innerHeight) * 11)))];
+      try { wake(); tone(NOTE(n), 1.1, { level: .07 }); tone(NOTE(n + 12), .6, { level: .02, type: 'triangle' }); } catch { /* no sound */ }
+    }
+    const stop = trackFingers(c, {
+      start(id, x, y) {
+        brushes.set(id, [x, y]); sing(y); drop(x, y, size * 1.3, colour());
+        for (let i = 0; i < 5; i++) { const a = Math.random() * 7, l = size * (1.4 + Math.random() * 1.8); drop(x + Math.cos(a) * l, y + Math.sin(a) * l, size * (.1 + Math.random() * .22), colour()); }
+      },
+      move(id, x, y) {
+        const p = brushes.get(id), dx = x - p[0], dy = y - p[1], n = Math.min(12, Math.floor(Math.hypot(dx, dy) / (size * .45)));
+        if (!n) return;
+        for (let i = 1; i <= n; i++) drop(p[0] + dx * i / n, p[1] + dy * i / n, size * (.75 + Math.random() * .4), colour());
+        brushes.set(id, [x, y]); sing(y);
+      },
+    });
+    const els = [...PAINTS, 'new'].map(p => {
+      const d = make('div', '', p === 'new' ? '📄' : '');
+      d.style.cssText = `width:min(66px,8.5vw);height:min(66px,8.5vw);border-radius:46% 54% 52% 48%;box-shadow:0 2px 8px rgba(0,0,0,.22);border:5px solid #fff;display:flex;align-items:center;justify-content:center;font-size:30px;transition:transform .15s;
+        background:${p === 'rainbow' ? 'conic-gradient(#f0616d,#ffd447,#63c174,#4fb3e8,#d77bd0,#f0616d)' : p === 'new' ? '#fff' : p}`;
+      d.addEventListener('pointerdown', () => {
+        if (p === 'new') { play('whoosh'); drops.length = 0; paper(); bounce(d); return; }
+        play('pop'); paint = p; mark();
+      });
+      body.querySelector('.pal').appendChild(d); return d;
+    });
+    const mark = () => els.forEach((d, i) => { d.style.transform = PAINTS[i] === paint ? 'translateY(-10px) scale(1.12)' : ''; });
+    mark();
+    return () => { stop(); cancelAnimationFrame(raf); };
+  } },
+
+  toys: { name: 'Toys', icon: '🧸', bg: 'linear-gradient(#ffe3c2,#ff9f7a)', light: true, build: body => embed(body, './?embed=1', '#fff8ec') },
+  piano: { name: 'Piano', icon: '🎹', bg: 'linear-gradient(#2f8f73,#1f5a48)', build: body => embed(body, 'music.html?embed=1', '#1f5a48') },
+
+  clock: { name: 'Clock', icon: '⏰', bg: 'linear-gradient(#3a3a3c,#0c0c0c)', build(body) {
+    body.style.background = '#000'; body.style.color = '#fff';
+    body.innerHTML = `<div style="text-align:center;padding-top:min(90px,8dvh)">
+      <svg class="face" viewBox="-100 -100 200 200" style="width:min(70vw,56dvh,520px)">
+        <circle r="96" fill="#fff"/>${Array.from({ length: 12 }, (_, i) => `<text x="${Math.sin(i * Math.PI / 6) * 76}" y="${-Math.cos(i * Math.PI / 6) * 76 + 7}" text-anchor="middle" font-size="19" font-weight="600" fill="#111">${i || 12}</text>`).join('')}
+        <line class="h" y2="-46" stroke="#111" stroke-width="7" stroke-linecap="round"/><line class="m" y2="-66" stroke="#111" stroke-width="5" stroke-linecap="round"/>
+        <line class="s" y1="14" y2="-74" stroke="#ff9500" stroke-width="2.5" stroke-linecap="round"/><circle r="5" fill="#ff9500"/></svg>
+      <div class="digital" style="font-size:min(72px,10dvh);font-weight:200;margin-top:min(30px,2dvh)"></div></div>`;
+    const face = body.querySelector('.face');
+    let raf = 0;
+    const tick = () => {
+      const d = new Date(), s = d.getSeconds() + d.getMilliseconds() / 1000, m = d.getMinutes() + s / 60, h = d.getHours() % 12 + m / 60;
+      body.querySelector('.s').setAttribute('transform', `rotate(${s * 6})`);
+      body.querySelector('.m').setAttribute('transform', `rotate(${m * 6})`);
+      body.querySelector('.h').setAttribute('transform', `rotate(${h * 30})`);
+      body.querySelector('.digital').textContent = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    face.addEventListener('pointerdown', e => { play('cuckoo'); bounce(face); hearts(e.clientX, e.clientY, ['🐦', '✨', '🎶']); });
+    return () => { cancelAnimationFrame(raf); body.style.background = body.style.color = ''; };
+  } },
+
+  calculator: { name: 'Calculator', icon: '🧮', bg: 'linear-gradient(#ff9f0a,#e07b00)', build(body) {
+    body.style.background = '#000'; body.style.color = '#fff';
+    const KEYS = ['AC', '+/-', '%', '÷', '7', '8', '9', '×', '4', '5', '6', '−', '1', '2', '3', '+', '0', '.', '='];
+    body.innerHTML = `<div class="disp" style="position:absolute;left:0;right:0;bottom:calc(54px + 4 * min(16px, 1.8dvh) + 5 * min(19vw, 12.5dvh));text-align:right;padding:0 40px;line-height:1.1;font-size:min(20vw,13dvh,120px);font-weight:200;white-space:nowrap;overflow:hidden">0</div>
+      <div class="keys" style="position:absolute;left:0;right:0;bottom:50px;display:grid;grid-template-columns:repeat(4,1fr);gap:min(16px,1.8dvh);padding:0 5vw"></div>`;
+    let acc = null, op = null, cur = '0', fresh = false;
+    const disp = body.querySelector('.disp');
+    const fmt = v => { if (!isFinite(v)) return 'Error'; const s = String(+v.toPrecision(9)); return s.length > 10 ? v.toExponential(4) : s; };
+    const calc = (a, o, b) => o === '+' ? a + b : o === '−' ? a - b : o === '×' ? a * b : o === '÷' ? a / b : b;
+    KEYS.forEach((k, i) => {
+      const b = make('div', '', k);
+      const kind = '÷×−+='.includes(k) ? 'op' : ['AC', '+/-', '%'].includes(k) ? 'fn' : 'num';
+      b.style.cssText = `height:min(19vw,12.5dvh);border-radius:min(9.5vw,6.3dvh);display:flex;align-items:center;justify-content:center;font-size:min(9vw,7dvh,52px);
+        background:${kind === 'op' ? '#ff9f0a' : kind === 'fn' ? '#a5a5a5' : '#333'};color:${kind === 'fn' ? '#000' : '#fff'};${k === '0' ? 'grid-column:span 2;justify-content:flex-start;padding-left:min(7vw,46px)' : ''}`;
+      pressable(b, () => {
+        try { wake(); tone(NOTE([0, 2, 4, 5, 7, 9, 11, 12, 14, 16][i % 10] + 12), .25, { level: .1, type: 'triangle' }); } catch { /* no sound */ }
+        if (kind === 'num') { cur = fresh || cur === '0' ? (k === '.' ? '0.' : k) : cur.length < 9 ? cur + (k === '.' && cur.includes('.') ? '' : k) : cur; fresh = false; disp.textContent = cur; }
+        else if (k === 'AC') { acc = null; op = null; cur = '0'; disp.textContent = '0'; }
+        else if (k === '+/-') { cur = fmt(-parseFloat(cur)); disp.textContent = cur; }
+        else if (k === '%') { cur = fmt(parseFloat(cur) / 100); disp.textContent = cur; }
+        else {
+          if (op && !fresh) acc = calc(acc, op, parseFloat(cur)); else if (!op) acc = parseFloat(cur);
+          op = k === '=' ? null : k; cur = fmt(acc); disp.textContent = cur; fresh = true;
+          if (k === '=') bounce(disp);
+        }
+        b.style.filter = 'brightness(1.4)'; setTimeout(() => { b.style.filter = ''; }, 150);
+      });
+      body.querySelector('.keys').appendChild(b);
+    });
+    return () => { body.style.background = body.style.color = ''; };
+  } },
+
+  weather: { name: 'Weather', icon: '⛅', bg: 'linear-gradient(#5ac8fa,#2f7fd8)', build(body) {
+    const KINDS = [['sunny', '☀️', 'Sunny', 21, 'linear-gradient(#4fa9f0,#a9dcff)'], ['cloudy', '⛅', 'Cloudy', 15, 'linear-gradient(#7d8ca3,#c3ccd8)'],
+      ['rainy', '🌧', 'Rainy', 12, 'linear-gradient(#45536b,#8392a8)'], ['snowy', '❄️', 'Snowy', -1, 'linear-gradient(#8fa4c4,#e3ecf7)']];
+    let k = 0, spawn = 0;
+    body.style.color = '#fff';
+    body.innerHTML = `<div class="sky" style="position:absolute;inset:0;transition:background 1s"></div><div class="fx" style="position:absolute;inset:0;overflow:hidden"></div>
+      <div style="position:relative;text-align:center;padding-top:min(90px,8dvh);text-shadow:0 2px 8px rgba(0,0,0,.2)">
+        <div style="font-size:34px">My Home</div><div class="temp" style="font-size:min(140px,18dvh);font-weight:200;line-height:1.1"></div>
+        <div class="cond" style="font-size:30px"></div><div class="sym" style="font-size:min(40vw,28dvh,260px);line-height:1.15;margin-top:min(30px,2dvh)"></div></div>`;
+    const fx = body.querySelector('.fx');
+    function show() {
+      const [id, sym, name, temp, sky] = KINDS[k];
+      body.querySelector('.sky').style.background = sky;
+      body.querySelector('.temp').textContent = temp + '°';
+      body.querySelector('.cond').textContent = name;
+      const s = body.querySelector('.sym'); s.textContent = sym; bounce(s);
+      clearInterval(spawn); fx.innerHTML = '';
+      if (id === 'rainy' || id === 'snowy') spawn = setInterval(() => {
+        const p = make('div', '', id === 'rainy' ? '' : '❄️');
+        const x = Math.random() * 100, dur = id === 'rainy' ? .8 : 5;
+        p.style.cssText = id === 'rainy'
+          ? `position:absolute;left:${x}%;top:-40px;width:3px;height:36px;border-radius:2px;background:rgba(255,255,255,.7);transition:transform ${dur}s linear`
+          : `position:absolute;left:${x}%;top:-50px;font-size:${20 + Math.random() * 26}px;transition:transform ${dur}s linear`;
+        fx.appendChild(p);
+        requestAnimationFrame(() => requestAnimationFrame(() => { p.style.transform = `translate(${id === 'snowy' ? Math.random() * 80 - 40 : -20}px, ${innerHeight + 100}px)`; }));
+        setTimeout(() => p.remove(), dur * 1000 + 100);
+      }, id === 'rainy' ? 40 : 250);
+      play(id);
+    }
+    body.addEventListener('pointerdown', e => { k = (k + 1) % KINDS.length; show(); hearts(e.clientX, e.clientY, ['✨']); });
+    show();
+    return () => { clearInterval(spawn); body.style.color = ''; };
+  } },
+
+  paint: { name: 'Paint', icon: '🖍️', bg: 'linear-gradient(#ffe066,#ffb703)', light: true, build(body) {
+    const COLORS = ['#e8473f', '#f58a1f', '#f2c21a', '#3fae5a', '#2f9fd8', '#7a5bd0', '#e8629f', '#222'];
+    body.innerHTML = '<canvas style="position:absolute;inset:0;width:100%;height:100%;background:#fff"></canvas><div class="pal" style="position:absolute;left:0;right:0;bottom:56px;display:flex;justify-content:center;gap:16px"></div>';
+    const c = body.querySelector('canvas'), dpr = Math.min(devicePixelRatio || 1, 2);
+    c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr); g.lineCap = g.lineJoin = 'round'; g.lineWidth = 16;
+    let color = COLORS[0];
+    const strokes = new Map();
+    const line = (a, b) => { g.strokeStyle = color; g.beginPath(); g.moveTo(...a); g.lineTo(b[0], b[1] + .1); g.stroke(); };
+    const stop = trackFingers(c, {
+      start(id, x, y) { strokes.set(id, [x, y]); line([x, y], [x, y]); },
+      move(id, x, y) { line(strokes.get(id), [x, y]); strokes.set(id, [x, y]); },
+    });
+    for (const col of [...COLORS, 'clear']) {
+      const d = make('div', '', col === 'clear' ? '🗑️' : '');
+      d.style.cssText = `width:62px;height:62px;border-radius:50%;background:${col === 'clear' ? '#eee' : col};border:5px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:30px`;
+      d.addEventListener('pointerdown', () => {
+        play('tock'); bounce(d);
+        if (col === 'clear') g.clearRect(0, 0, c.width, c.height); else color = col;
+      });
+      body.querySelector('.pal').appendChild(d);
+    }
+    return stop;
+  } },
+
+  puppy: { name: 'Puppy', icon: '🐶', bg: 'linear-gradient(#ffe0b5,#f4a259)', light: true, build(body) {
+    body.style.background = 'linear-gradient(#bfe6ff,#e9f7ff 60%,#9ad37a 60%)';
+    body.innerHTML = `<svg class="pup" viewBox="0 0 200 200" style="position:absolute;left:50%;top:48%;width:min(75vw,560px);transform:translate(-50%,-50%)">
+      <ellipse cx="100" cy="112" rx="76" ry="70" fill="#c98a4b"/><ellipse cx="127" cy="100" rx="23" ry="26" fill="#7d4a24"/>
+      <ellipse class="earL" cx="29" cy="104" rx="20" ry="45" fill="#7d4a24" transform="rotate(14 29 104)"/><ellipse class="earR" cx="171" cy="104" rx="20" ry="45" fill="#7d4a24" transform="rotate(-14 171 104)"/>
+      <ellipse class="tongue" cx="100" cy="168" rx="13" ry="20" fill="#f07f93" opacity="0"/><ellipse cx="100" cy="140" rx="35" ry="26" fill="#fffaf2"/>
+      <circle cx="73" cy="100" r="15" fill="#fff"/><circle cx="127" cy="100" r="15" fill="#fff"/>
+      <g class="eyes" fill="#33261d"><circle cx="73" cy="100" r="9"/><circle cx="127" cy="100" r="9"/></g>
+      <ellipse cx="100" cy="128" rx="13" ry="9" fill="#33261d"/>
+      <path d="M80 143q10 12 20 0q10 12 20 0" fill="none" stroke="#33261d" stroke-width="4" stroke-linecap="round"/></svg>`;
+    const pup = body.querySelector('.pup'), eyes = body.querySelector('.eyes'), tongue = body.querySelector('.tongue');
+    const look = e => {
+      const r = pup.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1;
+      eyes.setAttribute('transform', `translate(${dx / d * 5} ${dy / d * 5})`);
+    };
+    body.addEventListener('pointermove', look);
+    body.addEventListener('pointerdown', e => {
+      look(e); play('bark'); hearts(e.clientX, e.clientY, ['❤️', '🐾', '🦴']);
+      pup.animate([{ transform: 'translate(-50%,-50%)' }, { transform: 'translate(-50%,-62%) rotate(-4deg)' }, { transform: 'translate(-50%,-50%)' }], { duration: 450, easing: 'ease-out' });
+      tongue.setAttribute('opacity', 1); setTimeout(() => tongue.setAttribute('opacity', 0), 800);
+    });
+    return () => { body.style.background = ''; };
+  } },
+
+  bubbles: { name: 'Bubbles', icon: '🫧', bg: 'linear-gradient(#a0e9ff,#5ab0f2)', build(body) {
+    body.style.background = 'linear-gradient(#1b4f8a,#46a3d8)';
+    let raf = 0, last = performance.now(), next = 0;
+    const list = [];
+    const loop = now => {
+      const dt = Math.min(now - last, 50); last = now;
+      if ((next -= dt) < 0 && list.length < 14) {
+        next = 500 + Math.random() * 600;
+        const size = 70 + Math.random() * 110, b = make('div');
+        b.style.cssText = `position:absolute;width:${size}px;height:${size}px;border-radius:50%;
+          background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.9) 0 8%,rgba(255,255,255,.15) 25%,rgba(160,220,255,.25) 60%,rgba(255,255,255,.6) 100%);`;
+        const o = { el: b, x: Math.random() * (innerWidth - size), y: innerHeight, size, speed: .05 + Math.random() * .07, phase: Math.random() * 7 };
+        b.addEventListener('pointerdown', () => pop(o));
+        list.push(o); body.appendChild(b);
+      }
+      for (let i = list.length - 1; i >= 0; i--) {
+        const o = list[i];
+        o.y -= o.speed * dt;
+        if (o.y < -o.size) { o.el.remove(); list.splice(i, 1); continue; }
+        o.el.style.transform = `translate(${o.x + Math.sin(now / 700 + o.phase) * 20}px, ${o.y}px)`;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    function pop(o) {
+      const i = list.indexOf(o); if (i < 0) return;
+      list.splice(i, 1); play('pop');
+      const r = o.el.getBoundingClientRect();
+      o.el.animate([{ opacity: 1, transform: o.el.style.transform + ' scale(1)' }, { opacity: 0, transform: o.el.style.transform + ' scale(1.5)' }], { duration: 160 }).onfinish = () => o.el.remove();
+      hearts(r.left + r.width / 2, r.top + r.height / 2, ['✨', '💧']);
+    }
+    raf = requestAnimationFrame(loop);
+    return () => { cancelAnimationFrame(raf); body.style.background = ''; };
+  } },
+
+  settings: { name: 'Settings', icon: '⚙️', bg: 'linear-gradient(#b9b9be,#7d7d84)', light: true, build(body) {
+    body.innerHTML = '<div class="title">Settings</div>';
+    const group = rows => { const l = make('div', 'list'); l.style.marginBottom = 'min(30px, 2.4dvh)'; rows.forEach(r => l.appendChild(r)); body.appendChild(l); };
+    const toggle = (icon, color, label, key, after) => {
+      const row = make('div', 'row', `<div class="sq" style="background:${color}">${icon}</div>${label}<div class="switch ${prefs[key] ? 'on' : ''}"></div>`);
+      const sw = row.querySelector('.switch');
+      row.addEventListener('pointerdown', () => { prefs[key] = !prefs[key]; sw.classList.toggle('on', prefs[key]); play(prefs[key] ? 'toggleOn' : 'toggleOff'); save(); applyLook(); after && after(); });
+      return row;
+    };
+    group([toggle('✈️', '#ff9500', 'Airplane Mode', 'airplane'), toggle('📶', '#0a84ff', 'Wi-Fi', 'wifi'), toggle('🔵', '#0a84ff', 'Bluetooth', 'bt')]);
+    const vol = make('div', 'row', '<div class="sq" style="background:#ff2d55">🔊</div><div class="track" style="flex:1;height:12px;border-radius:6px;background:var(--line);position:relative;margin-right:10px"><div class="fill" style="position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#0a84ff"></div><div class="knob" style="position:absolute;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3)"></div></div>');
+    const track = vol.querySelector('.track');
+    const setVol = v => { prefs.vol = Math.min(1, Math.max(.05, v)); vol.querySelector('.fill').style.width = vol.querySelector('.knob').style.left = prefs.vol * 100 + '%'; };
+    setVol(prefs.vol);
+    let sliding = null;
+    const slide = e => { const r = track.getBoundingClientRect(); setVol((e.clientX - r.left) / r.width); };
+    vol.addEventListener('pointerdown', e => { sliding = e.pointerId; slide(e); });
+    vol.addEventListener('pointermove', e => { if (sliding === e.pointerId) slide(e); });
+    vol.addEventListener('pointerup', () => { sliding = null; save(); play('ding'); });
+    group([toggle('🌙', '#5856d6', 'Dark Mode', 'dark'), vol]);
+    const walls = make('div', 'row', '<div class="sq" style="background:#32ade6">🖼️</div>Wallpaper<div style="margin-left:auto;display:flex;gap:12px" class="sw"></div>');
+    WALLPAPERS.forEach((w, i) => {
+      const s = make('div'); s.style.cssText = `width:46px;height:min(70px,9.6dvh);border-radius:9px;background:${w};border:3px solid ${i === prefs.wallpaper ? '#0a84ff' : 'transparent'}`;
+      s.addEventListener('pointerdown', () => { prefs.wallpaper = i; save(); applyLook(); play('tock'); walls.querySelectorAll('.sw div').forEach((x, j) => { x.style.borderColor = j === i ? '#0a84ff' : 'transparent'; }); });
+      walls.querySelector('.sw').appendChild(s);
+    });
+    group([walls]);
+  } },
+};
+
+// ---- home screen ----
+const DEFAULT_LAYOUT = [['dance', 'toys', 'piano', 'watercolor', 'weather', 'clock', 'calculator', 'settings'], ['fireworks', 'peekaboo', 'paint', 'puppy', 'bubbles']];
+const DOCK = ['phone', 'messages', 'photos', 'music'];
+// Keep the arrangement she made; apps added since then go first.
+const layout = Array.isArray(prefs.layout) && prefs.layout.length === 2 ? prefs.layout.map(p => p.filter(id => DEFAULT_LAYOUT.flat().includes(id))) : DEFAULT_LAYOUT;
+DEFAULT_LAYOUT.forEach((ids, p) => { const missing = ids.filter(id => !layout.flat().includes(id)); if (missing.length) layout[p].unshift(...missing); });
+function iconEl(id) {
+  const a = APPS[id], e = make('div', 'icon', `<div class="tile" style="background:${a.bg}">${a.icon}</div><div class="label">${a.name}</div>`);
+  e.dataset.app = id;
+  return e;
+}
+const pagesEl = $('#pages');
+layout.forEach((ids, p) => {
+  const page = make('div', 'page'), grid = make('div', 'grid');
+  if (p === 0) {
+    const w = make('div', 'widget', '<div><div class="big wtime"></div><div class="small wdate"></div></div><div class="wx">☀️<div>21°</div></div>');
+    w.dataset.app = 'clock';
+    grid.appendChild(w);
+  }
+  ids.forEach(id => grid.appendChild(iconEl(id)));
+  page.appendChild(grid); pagesEl.appendChild(page);
+});
+DOCK.forEach(id => $('#dock').appendChild(iconEl(id)));
+layout.forEach(() => $('#dots').appendChild(make('i')));
+let page = 0;
+function goPage(p, dx = 0) {
+  page = Math.max(0, Math.min(layout.length - 1, p));
+  pagesEl.style.transform = `translateX(calc(${-page * 100}vw + ${dx}px))`;
+  [...$('#dots').children].forEach((d, i) => d.classList.toggle('on', i === page));
+}
+goPage(0);
+function saveLayout() {
+  prefs.layout = [...pagesEl.querySelectorAll('.grid')].map(g => [...g.querySelectorAll('.icon')].map(i => i.dataset.app));
+  save();
+}
+function setJiggle(on) { $('#home').classList.toggle('jiggle', on); }
+
+// ---- opening and closing apps ----
+let openId = null, cleanup = null;
+function openApp(id, from) {
+  const a = APPS[id];
+  if (!a || openId) return;
+  const r = from.getBoundingClientRect();
+  const app = $('#app');
+  app.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
+  $('#appbody').innerHTML = '';
+  const body = make('div'); // a fresh container each time, so nothing from the last app lingers
+  body.style.cssText = 'position:absolute;inset:0';
+  $('#appbody').appendChild(body);
+  openId = id;
+  cleanup = a.build(body) || null;
+  root.classList.add('appOpen');
+  root.classList.toggle('statusDark', !!a.light && !prefs.dark);
+  requestAnimationFrame(() => app.classList.add('open'));
+  play('open');
+}
+function closeApp() {
+  if (!openId) return;
+  const app = $('#app');
+  app.classList.remove('open');
+  root.classList.remove('appOpen', 'statusDark');
+  app.style.transform = '';
+  if (cleanup) try { cleanup(); } catch { /* ignore */ }
+  cleanup = null; openId = null;
+  play('close');
+  setTimeout(() => { if (!openId) $('#appbody').innerHTML = ''; }, 400);
+}
+
+// ---- lock screen ----
+let locked = true;
+const lockEl = $('#lock');
+function lockPhone() {
+  closeApp(); setJiggle(false);
+  lockEl.style.transition = 'transform .4s ease-out';
+  lockEl.style.transform = 'none'; lockEl.style.pointerEvents = 'auto';
+  locked = true; play('lock');
+}
+function unlock() {
+  lockEl.style.transition = 'transform .35s ease-out';
+  lockEl.style.transform = 'translateY(-100%)'; lockEl.style.pointerEvents = 'none';
+  locked = false; play('unlock');
+}
+lockEl.querySelectorAll('.corner').forEach(c => c.addEventListener('pointerdown', () => { c.classList.toggle('glow'); play('tock'); }));
+lockEl.querySelector('.note').addEventListener('pointerdown', e => { bounce(e.currentTarget); play('bark'); });
+
+// ---- clock text ----
+function tick() {
+  const d = new Date(), t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  $('#time').textContent = t; lockEl.querySelector('.clock').textContent = t; lockEl.querySelector('.date').textContent = date;
+  const wt = $('.wtime'); if (wt) { wt.textContent = t; $('.wdate').textContent = date; }
+}
+tick(); setInterval(tick, 5000);
+
+// ---- system gestures: unlock, swipe pages, open apps, hold to jiggle and move icons, swipe up to go home ----
+let g = null, lastTouch = performance.now(), sheetTimer = 0;
+const inSheet = e => e.target.closest && e.target.closest('#sheet');
+addEventListener('pointerdown', e => {
+  if (inSheet(e)) return;
+  lastTouch = performance.now();
+  if (g) return; // system gestures follow one finger at a time
+  const t = e.target, base = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, dy: 0, moved: false };
+  if (t.closest('#time')) { sheetTimer = setTimeout(() => $('#sheet').classList.add('open'), 1500); g = { ...base, type: 'time' }; return; }
+  if (locked) { lockEl.style.transition = 'none'; g = { ...base, type: 'lock' }; return; }
+  if (openId) { if (t.closest('#homebar')) g = { ...base, type: 'close' }; return; }
+  const icon = t.closest('.icon, .widget');
+  if (t.closest('#done')) { setJiggle(false); saveLayout(); play('tock'); return; }
+  if (icon && $('#home').classList.contains('jiggle')) { startDrag(icon, e, base); return; }
+  if (icon) icon.classList.add('press');
+  g = { ...base, type: 'home', icon, hold: icon && icon.classList.contains('icon') ? setTimeout(() => { // hold an icon: everything wiggles
+    if (!g || g.moved) return;
+    icon.classList.remove('press'); setJiggle(true); play('tock'); startDrag(icon, e, base);
+  }, 600) : 0 };
+  pagesEl.style.transition = 'none';
+});
+function startDrag(icon, e, base) {
+  if (!icon.classList.contains('icon') || !icon.closest('.grid')) { g = { ...base, type: 'none' }; return; }
+  const r = icon.getBoundingClientRect();
+  g = { ...base, type: 'drag', icon, offX: e.clientX - r.left, offY: e.clientY - r.top, swapped: 0 };
+  icon.classList.add('dragging');
+  placeDrag(e.clientX, e.clientY);
+}
+function placeDrag(x, y) {
+  const icon = g.icon;
+  icon.style.transform = 'none';
+  const r = icon.getBoundingClientRect();
+  icon.style.transform = `translate(${x - g.offX - r.left}px, ${y - g.offY - r.top}px) scale(1.15)`;
+}
+addEventListener('pointermove', e => {
+  if (!g || e.pointerId !== g.id) return;
+  g.dx = e.clientX - g.x0; g.dy = e.clientY - g.y0;
+  if (Math.hypot(g.dx, g.dy) > 12) { g.moved = true; if (g.type === 'time') clearTimeout(sheetTimer); } // drawing past the clock is not holding it
+  if (g.type === 'lock') lockEl.style.transform = `translateY(${Math.min(0, g.dy)}px)`;
+  else if (g.type === 'close') { const s = 1 + Math.min(0, g.dy) / innerHeight; $('#app').style.transform = `scale(${Math.max(.5, s)})`; }
+  else if (g.type === 'home' && g.moved) {
+    clearTimeout(g.hold); if (g.icon) g.icon.classList.remove('press');
+    const edge = (page === 0 && g.dx > 0) || (page === layout.length - 1 && g.dx < 0);
+    goPage(page, edge ? g.dx / 3 : g.dx);
+  } else if (g.type === 'drag') {
+    const under = document.elementsFromPoint(e.clientX, e.clientY).map(x => x.closest('.grid .icon')).find(x => x && x !== g.icon);
+    const grid = g.icon.parentElement;
+    if (under && under.parentElement === grid && performance.now() - g.swapped > 250) {
+      const kids = [...grid.children], a = kids.indexOf(g.icon), b = kids.indexOf(under);
+      grid.insertBefore(g.icon, a < b ? under.nextSibling : under);
+      g.swapped = performance.now(); play('tock');
+    }
+    placeDrag(e.clientX, e.clientY);
+  }
+});
+function endGesture(e) {
+  if (!g || e.pointerId !== g.id) return;
+  const { type, dy, dx, moved, icon } = g;
+  clearTimeout(g.hold); clearTimeout(sheetTimer);
+  if (icon) icon.classList.remove('press');
+  if (type === 'lock') {
+    lockEl.style.transition = 'transform .3s ease-out';
+    if (dy < -innerHeight * .15) unlock();
+    else { lockEl.style.transform = 'none'; if (!moved) { bounce(lockEl.querySelector('.hint')); play('tock'); } }
+  } else if (type === 'close') {
+    if (dy < -60) closeApp(); else $('#app').style.transform = '';
+  } else if (type === 'home') {
+    pagesEl.style.transition = '';
+    if (moved) goPage(Math.abs(dx) > innerWidth * .15 ? page + (dx < 0 ? 1 : -1) : page);
+    else if (icon && e.type === 'pointerup') openApp(icon.dataset.app, icon);
+    else if (!icon && $('#home').classList.contains('jiggle')) { setJiggle(false); saveLayout(); }
+  } else if (type === 'drag') {
+    icon.classList.remove('dragging'); icon.style.transform = ''; saveLayout();
+  }
+  g = null;
+}
+addEventListener('pointerup', endGesture);
+addEventListener('pointercancel', endGesture);
+for (const type of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'gestureend', 'dblclick', 'contextmenu', 'selectstart', 'dragstart', 'wheel'])
+  document.addEventListener(type, e => { if (e.cancelable && !inSheet(e)) e.preventDefault(); }, { passive: false });
+for (const type of ['touchend', 'touchcancel']) addEventListener(type, e => {
+  if (audio && audio.state !== 'running') audio.resume(); // iOS unlocks sound when a touch ends
+  if (e.touches && e.touches.length === 0 && g) endGesture({ pointerId: g.id, type: 'pointercancel' });
+});
+
+// grown-up menu: hold the time at the top left
+document.querySelectorAll('#sheet [data-go]').forEach(b => b.addEventListener('click', () => { location.href = b.dataset.go; }));
+$('#lockNow').addEventListener('click', () => { $('#sheet').classList.remove('open'); lockPhone(); });
+$('#ver').textContent = 'Version ' + new Date(document.lastModified).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+$('#sheetClose').addEventListener('click', () => $('#sheet').classList.remove('open'));
+
+// lock by itself after a few quiet minutes, like a real phone
+setInterval(() => { if (!locked && performance.now() - lastTouch > (busy ? 20 : 3) * 60000) lockPhone(); }, 10000);
+
+// ---- reload by itself when this file changes ----
+let version = null;
+setInterval(async () => {
+  try {
+    const res = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+    const v = res.ok && (res.headers.get('etag') || res.headers.get('last-modified'));
+    if (!v) return;
+    if (version === null) version = v;
+    else if (v !== version && !g && !$('#sheet').classList.contains('open')) location.reload(); // also inside apps
+  } catch { /* server unreachable: keep playing */ }
+}, 5000);
+</script>
+<script src="offline.js"></script>
+</body>
+</html>

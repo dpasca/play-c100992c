@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>Music</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Music">
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    position: fixed; inset: 0; margin: 0; overflow: hidden; background: #1f5a48;
+    touch-action: none; overscroll-behavior: none;
+    -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    font-family: "Hiragino Maru Gothic ProN", ui-rounded, system-ui, sans-serif;
+  }
+  body { display: flex; flex-direction: column; padding: 36px 14px 22px; gap: 12px; }
+  #songs { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+  .song {
+    background: #fff8ec; border-radius: 22px; padding: 10px 2px 9px; text-align: center;
+    font-size: 13px; font-weight: 700; color: #33403a; border: 5px solid transparent;
+  }
+  .song b { display: block; font-size: 44px; line-height: 1.15; font-weight: 400; }
+  .song.on { border-color: #f2b90f; background: #ffe9a8; }
+  #stage { flex: 1; min-height: 0; position: relative; display: flex; justify-content: center; align-items: flex-end; gap: 5%; }
+  .pup { height: min(88%, 300px); width: 30%; transform-origin: 50% 100%; transition: transform .16s ease-out; }
+  .pup svg { width: 100%; height: 100%; pointer-events: none; }
+  .pup .tongue { opacity: 0; }
+  .pup.bark .tongue { opacity: 1; }
+  .round {
+    position: absolute; top: 4px; width: 76px; height: 76px; border-radius: 50%; background: #fff8ec;
+    font-size: 38px; line-height: 66px; text-align: center; border: 5px solid transparent;
+  }
+  #home { left: 0; } #typing { left: 0; top: 94px; } #mode { right: 0; }
+  #mode.on { border-color: #f2b90f; background: #ffe9a8; }
+  #keys { height: 40%; display: grid; grid-template-columns: repeat(11, 1fr); gap: 5px; }
+  .key { border-radius: 10px 10px 24px 24px; background: var(--c); border-bottom: 12px solid rgba(0,0,0,.22); transition: transform .1s; }
+  .key.next { box-shadow: inset 0 0 0 8px #fff; }
+  .key.lit { filter: brightness(1.35); transform: translateY(8px); border-bottom-width: 4px; }
+  .fly { position: absolute; font-size: 46px; pointer-events: none; animation: fly 1.5s ease-out forwards; }
+  @keyframes fly { to { transform: translate(var(--dx), -42vh) rotate(var(--turn)); opacity: 0; } }
+  #dim { position: fixed; inset: 0; background: #080402; opacity: 0; pointer-events: none; }
+  .night #dim { opacity: .55; }
+  .embed #home, .embed #typing { display: none; }
+  .embed body { padding: 42px 14px 50px; }
+</style>
+</head>
+<body>
+<div id="songs"></div>
+<div id="stage">
+  <div class="round" id="home">🎨</div>
+  <div class="round" id="typing">⌨️</div>
+  <div class="pup"></div><div class="pup"></div><div class="pup"></div>
+  <div class="round" id="mode">👆</div>
+</div>
+<div id="keys"></div>
+<div id="dim"></div>
+<script>
+// Notes: c d e f g a b = middle octave, C D E F = the octave above. The number is the length in beats.
+const twinkleA = 'c1 c1 g1 g1 a1 a1 g2 f1 f1 e1 e1 d1 d1 c2', twinkleB = 'g1 g1 f1 f1 e1 e1 d2';
+const wish = 'g1 C1 C.5 D.5 C.5 b.5 a1 a1 a1 D1 D.5 E.5 D.5 C.5 b1 g1 g1 E1 E.5 F.5 E.5 D.5 C1 a1 g.5 g.5 a1 D1 b1 C2';
+const jingle = 'e1 e1 e2 e1 e1 e2 e1 g1 c1.5 d.5 e4 f1 f1 f1.5 f.5 f1 e1 e1 e.5 e.5';
+const farm = 'C1 C1 C1 g1 a1 a1 g2 E1 E1 D1 D1';
+const SONGS = [
+  { icon: '🔔', name: 'Jingle Bells', beat: .36, bells: true, notes: `${jingle} e1 d1 d1 e1 d2 g2 ${jingle} g1 g1 f1 d1 c4` },
+  { icon: '🎁', name: 'Merry Christmas', beat: .42, bells: true, notes: `${wish} ${wish}` },
+  { icon: '🎄', name: 'Joy to the World', beat: .78, notes: 'C1 b.75 a.25 g1.5 f.5 e1 d1 c1.5 g.5 a1.5 a.5 b1.5 b.5 C1.5 C.5 C.5 b.5 a.5 g.5 g.75 f.25 e.5 C.5 C.5 b.5 a.5 g.5 g.75 f.25 e.5 e.5 e.5 e.5 e.5 e.25 f.25 g1.5 f.25 e.25 d.5 d.5 d.5 d.25 e.25 f1.5 e.25 d.25 c.5 C1 a.5 g.75 f.25 e.5 f.5 e1 d1 c2' },
+  { icon: '🌙', name: 'Silent Night', beat: .62, notes: 'g1.5 a.5 g1 e3 g1.5 a.5 g1 e3 D2 D1 b3 C2 C1 g3 a2 a1 C1.5 b.5 a1 g1.5 a.5 g1 e3 a2 a1 C1.5 b.5 a1 g1.5 a.5 g1 e3 D2 D1 F1.5 D.5 b1 C3 E3 C1 g1 e1 g1.5 f.5 d1 c3' },
+  { icon: '⭐️', name: 'Twinkle Twinkle', beat: .5, notes: `${twinkleA} ${twinkleB} ${twinkleB} ${twinkleA}` },
+  { icon: '🐮', name: 'Old MacDonald', beat: .38, notes: `${farm} C3 g1 ${farm} C3 g.5 g.5 C1 C1 C1 g.5 g.5 C1 C1 C2 C.5 C.5 C1 C.5 C.5 C1 C.5 C.5 C.5 C.5 C1 C1 ${farm} C4` },
+].map(s => ({ ...s, notes: s.notes.split(' ').map(n => ({ key: 'cdefgabCDEF'.indexOf(n[0]), beats: +n.slice(1) })) }));
+const SEMITONES = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17];
+const COLORS = ['#e8473f', '#f58a1f', '#f2c21a', '#4dbb62', '#2fb3c4', '#3f7fe0', '#8a5fd6'];
+
+const $ = id => document.getElementById(id);
+let night = false;
+try { night = !!JSON.parse(localStorage.getItem('show') || '{}').night; } catch { /* day */ }
+const embedded = new URLSearchParams(location.search).has('embed'); // shown inside the pretend phone
+document.documentElement.classList.toggle('embed', embedded);
+document.documentElement.classList.toggle('night', night && !embedded); // the phone dims already
+const loudness = night ? .35 : 1;
+
+// ---- build the page ----
+const songEls = SONGS.map((s, i) => {
+  const el = document.createElement('div');
+  el.className = 'song'; el.dataset.song = i;
+  el.innerHTML = `<b>${s.icon}</b>${s.name}`;
+  return $('songs').appendChild(el);
+});
+const keyEls = SEMITONES.map((_, i) => {
+  const el = document.createElement('div');
+  el.className = 'key'; el.dataset.key = i;
+  el.style.setProperty('--c', COLORS[i % 7]);
+  return $('keys').appendChild(el);
+});
+const pups = [...document.querySelectorAll('.pup')];
+[['#c98a4b', '#7d4a24', 1.1], ['#f3e3c8', '#b5713a', 1.35], ['#9a9caa', '#4c4e5c', 1]].forEach(([fur, ear, voice], i) => {
+  pups[i].dataset.pup = i; pups[i].voice = voice;
+  pups[i].innerHTML = `<svg viewBox="0 0 200 215" preserveAspectRatio="xMidYMax meet">
+    <ellipse cx="100" cy="130" rx="76" ry="70" fill="${fur}"/>
+    <ellipse cx="127" cy="118" rx="23" ry="26" fill="${ear}"/>
+    <ellipse cx="29" cy="122" rx="20" ry="45" fill="${ear}" transform="rotate(14 29 122)"/>
+    <ellipse cx="171" cy="122" rx="20" ry="45" fill="${ear}" transform="rotate(-14 171 122)"/>
+    <ellipse class="tongue" cx="100" cy="184" rx="13" ry="20" fill="#f07f93"/>
+    <ellipse cx="100" cy="158" rx="35" ry="26" fill="#fffaf2"/>
+    <g fill="#33261d"><ellipse cx="73" cy="118" rx="10" ry="11.5"/><ellipse cx="127" cy="118" rx="10" ry="11.5"/><ellipse cx="100" cy="146" rx="13" ry="9"/></g>
+    <circle cx="76" cy="114" r="3.5" fill="#fff"/><circle cx="130" cy="114" r="3.5" fill="#fff"/>
+    <path d="M80 161q10 12 20 0q10 12 20 0" fill="none" stroke="#33261d" stroke-width="4" stroke-linecap="round"/>
+    <path d="M48 74Q70 8 142 22Q164 30 168 58Q146 44 138 50L152 74Z" fill="#d8352f"/>
+    <rect x="38" y="62" width="124" height="24" rx="12" fill="#fff"/><circle cx="168" cy="62" r="14" fill="#fff"/>
+  </svg>`;
+});
+
+// ---- sound ----
+let audio = null, barkSound = null, barkData = null;
+// bark.wav: adapted from "Barking of a dog" by Amada44, CC BY-SA 3.0 (see index.html)
+fetch('bark.wav').then(r => r.ok ? r.arrayBuffer() : null).then(d => { barkData = d; }).catch(() => {});
+function wake() {
+  audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state !== 'running') audio.resume();
+}
+function tone(key, length = 1.3, level = .2) {
+  wake();
+  const now = audio.currentTime, freq = 261.63 * Math.pow(2, SEMITONES[key] / 12);
+  for (const [partial, share] of [[1, 1], [2, .35], [3, .12], [4, .05]]) {
+    const osc = audio.createOscillator(), gain = audio.createGain(), end = now + length / Math.sqrt(partial);
+    osc.frequency.value = freq * partial;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(level * share * loudness, now + .008);
+    gain.gain.exponentialRampToValueAtTime(.0001, end);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(now); osc.stop(end);
+  }
+}
+let hiss = null;
+function sleighBell() {
+  wake();
+  if (!hiss) {
+    hiss = audio.createBuffer(1, audio.sampleRate * .12, audio.sampleRate);
+    const d = hiss.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+  }
+  const src = audio.createBufferSource(), filter = audio.createBiquadFilter(), gain = audio.createGain();
+  src.buffer = hiss; filter.type = 'highpass'; filter.frequency.value = 6500; gain.gain.value = .07 * loudness;
+  src.connect(filter).connect(gain).connect(audio.destination);
+  src.start();
+}
+async function bark(pup) {
+  hop(pup); pup.classList.add('bark');
+  setTimeout(() => pup.classList.remove('bark'), 700);
+  try {
+    wake();
+    if (!barkSound && barkData) { const d = barkData; barkData = null; barkSound = await audio.decodeAudioData(d); }
+    if (!barkSound) return;
+    const src = audio.createBufferSource(), gain = audio.createGain();
+    src.buffer = barkSound; src.playbackRate.value = pup.voice; gain.gain.value = .45 * loudness;
+    src.connect(gain).connect(audio.destination); src.start();
+  } catch { /* no sound */ }
+}
+
+// ---- things that move ----
+function hop(pup) {
+  pup.style.transform = `translateY(-9%) rotate(${Math.random() < .5 ? -7 : 7}deg)`;
+  clearTimeout(pup.timer);
+  pup.timer = setTimeout(() => { pup.style.transform = ''; }, 170);
+}
+let dancer = 0;
+function show(key) {
+  const el = keyEls[key], box = el.getBoundingClientRect(), fly = document.createElement('div');
+  el.classList.add('lit');
+  clearTimeout(el.timer);
+  el.timer = setTimeout(() => el.classList.remove('lit'), 220);
+  fly.className = 'fly'; fly.textContent = key % 2 ? '♪' : '♫';
+  fly.style.cssText = `left:${box.left + box.width / 2 - 18}px;top:${box.top - 30}px;color:${COLORS[key % 7]};--dx:${Math.random() * 120 - 60}px;--turn:${Math.random() * 60 - 30}deg`;
+  document.body.appendChild(fly);
+  setTimeout(() => fly.remove(), 1500);
+  hop(pups[dancer++ % pups.length]);
+}
+
+// ---- songs ----
+// Normally a song plays by itself. With the finger button on, every key she presses plays the song's next note.
+let song = null, step = 0, timer = 0, bellTimer = 0, due = 0, fingerMode = false;
+function stop() {
+  clearTimeout(timer); clearInterval(bellTimer);
+  song = null;
+  refresh();
+}
+function start(s) {
+  stop();
+  song = s; step = 0;
+  wake(); refresh();
+  if (!fingerMode) { due = performance.now() + 350; timer = setTimeout(playNext, 350); }
+}
+function playNext() {
+  if (step >= song.notes.length) return stop();
+  const { key, beats } = song.notes[step++], ms = beats * song.beat * 1000;
+  tone(key, Math.max(ms / 1000 * 1.5, .8)); show(key);
+  if (song.bells) { sleighBell(); if (beats >= 2) for (let b = 1; b < beats; b++) setTimeout(() => song && !fingerMode && sleighBell(), b * song.beat * 1000); }
+  due = Math.max(due + ms, performance.now());
+  timer = setTimeout(playNext, due - performance.now());
+}
+function refresh() {
+  songEls.forEach((el, i) => el.classList.toggle('on', SONGS[i] === song));
+  $('mode').classList.toggle('on', fingerMode);
+  const next = song && fingerMode ? song.notes[step].key : -1;
+  keyEls.forEach((el, i) => el.classList.toggle('next', i === next));
+}
+function press(key) {
+  if (song && fingerMode) {
+    const note = song.notes[step++].key;
+    tone(note); show(note);
+    if (step >= song.notes.length) { step = 0; pups.forEach(p => { hop(p); }); setTimeout(() => bark(pups[1]), 500); }
+    refresh();
+  } else {
+    tone(key, 1.3, song ? .13 : .2); show(key);
+  }
+}
+
+// ---- touch ----
+const fingers = new Map();
+const target = e => document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-key],[data-song],[data-pup],.round');
+addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const el = target(e);
+  fingers.set(e.pointerId, el?.dataset.key ?? null);
+  if (!el) return;
+  if (el.dataset.key) press(+el.dataset.key);
+  else if (el.dataset.pup) bark(el);
+  else if (el.dataset.song) { const s = SONGS[el.dataset.song]; s === song ? stop() : start(s); }
+  else if (el.id === 'home') location.href = './';
+  else if (el.id === 'typing') location.href = 'typing.html';
+  else { const s = song; fingerMode = !fingerMode; s ? start(s) : refresh(); }
+}, { passive: false });
+addEventListener('pointermove', e => { // sliding along the keys
+  if (!fingers.has(e.pointerId) || fingers.get(e.pointerId) === null || (song && fingerMode)) return;
+  const key = target(e)?.dataset.key;
+  if (key && key !== fingers.get(e.pointerId)) { fingers.set(e.pointerId, key); press(+key); }
+}, { passive: false });
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => fingers.delete(e.pointerId));
+for (const type of ['touchstart', 'touchmove', 'touchend', 'gesturestart', 'gesturechange', 'gestureend',
+  'dblclick', 'contextmenu', 'selectstart', 'dragstart', 'wheel'])
+  document.addEventListener(type, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+for (const type of ['touchend', 'touchcancel']) addEventListener(type, e => {
+  if (audio && audio.state !== 'running') audio.resume(); // iOS unlocks sound when a touch ends
+  if (e.touches && e.touches.length === 0) setTimeout(() => fingers.clear(), 0);
+});
+
+// ---- reload by itself when this file changes, but never during a song ----
+let version = null;
+setInterval(async () => {
+  try {
+    const res = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' });
+    const v = res.ok && (res.headers.get('etag') || res.headers.get('last-modified'));
+    if (!v) return;
+    if (version === null) version = v;
+    else if (v !== version && !song && fingers.size === 0) location.reload();
+  } catch { /* server unreachable: keep playing */ }
+}, 5000);
+</script>
+<script src="offline.js"></script>
+</body>
+</html>

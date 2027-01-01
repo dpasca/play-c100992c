@@ -1,0 +1,3 @@
+bark.wav: adapted from "Barking of a dog" by Amada44, CC BY-SA 3.0
+https://commons.wikimedia.org/wiki/File:Barking_of_a_dog.ogg
+https://creativecommons.org/licenses/by-sa/3.0/
